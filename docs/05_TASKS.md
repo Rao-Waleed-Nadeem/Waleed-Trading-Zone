@@ -2,7 +2,7 @@
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
 
-- [~] **T01 — Repo bootstrap** (needs: none)
+- [x] **T01 — Repo bootstrap** (needs: none)
   Create/clone GitHub repo `Rao-Waleed-Nadeem/Waleed-Trading-Zone` (create via `gh repo create --public` if absent; ask owner to log in to `gh` if needed). Copy this docs pack + `data/` + `AGENT_MASTER_PROMPT.md` into it.
   Scaffold Next.js 15 + TS strict + Tailwind + shadcn/ui + pnpm + ESLint + Prettier + Vitest + `.env.example` + GitHub Actions CI (lint, typecheck, test).
   AC: `pnpm dev` runs; CI green on `main`; README with project summary.
