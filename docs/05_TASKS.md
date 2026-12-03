@@ -11,7 +11,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Import repo into Vercel (Hobby), set production branch `main`, region closest to Pakistan (e.g. `bom1`/`sin1`). Add `/api/v1/health`.
   AC: public `https://…vercel.app` URL loads; `/api/v1/health` returns envelope; **report the URL to the owner**; push to main auto-deploys.
 
-- [ ] **T03 — Core HTTP layer** (needs: T01)
+- [x] **T03 — Core HTTP layer** (needs: T01)
   `core/http`: envelope, error classes, `withHandler` (zod validation, error mapping, requestId, in-memory rate limit), `config/env.ts`. Module registry + `ModuleDescriptor` type + OpenAPI generator stub.
   AC: unit tests for envelope/errors; health route uses `withHandler`.
 

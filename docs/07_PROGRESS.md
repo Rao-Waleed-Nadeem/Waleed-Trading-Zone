@@ -24,3 +24,13 @@ Format:
   - Chose `"sin1"` (Singapore) in `vercel.json` so function execution aligns with Neon free-tier Singapore (`ap-southeast-1`) in T04 while staying within Vercel Hobby's single-region limit.
   - Kept `/api/v1/health` as a minimal standard-envelope route handler in T02; it will be migrated onto `withHandler()` in T03 and connected to Neon DB ping in T04.
 - **Known issues / owner actions needed**: None for T02. Remember to add `NEXT_PUBLIC_APP_URL=https://waleed-trading-zone.vercel.app` and `DATABASE_URL` to Vercel env vars during T04.
+
+## 2026-12-03 — T03 — Core HTTP layer
+- **What changed**: Installed `zod@4.6.7`. Implemented Zod-validated environment configuration in `src/core/config/env.ts`, standard HTTP error hierarchy + error mapper in `src/core/http/errors.ts`, standard `{ ok, data/error, meta }` response envelope helpers in `src/core/http/envelope.ts`, bounded in-memory rate limiter in `src/core/http/rateLimit.ts`, `withHandler` route wrapper in `src/core/http/withHandler.ts`, `ModuleDescriptor` & module registry in `src/modules/{types.ts,registry.ts}`, and OpenAPI 3.1.0 generator stub in `src/core/http/openapi.ts` with `GET /api/v1/openapi.json` (`src/app/api/v1/openapi.json/route.ts`). Migrated `GET /api/v1/health` onto `withHandler` and added 27 new unit tests across `env`, `errors`, `envelope`, `rateLimit`, `withHandler`, `openapi`, `registry`, and `health` (30 total tests passing).
+- **Live URL**: `https://waleed-trading-zone.vercel.app` (will auto-deploy `/api/v1/health` and `/api/v1/openapi.json` on push).
+- **Decisions made**:
+  - Kept optional env vars (`DATABASE_URL`, `AUTH_SECRET`, OAuth keys, `TWELVEDATA_KEY`) optional and empty-string-tolerant in `env.ts` until T04/T09 require them, while still validating malformed values when provided.
+  - Added `meta.requestId` (and `X-Request-Id` header) on both success and failure envelopes to satisfy both `01_ARCHITECTURE.md` and `04_API_SPEC.md`.
+  - Used Zod v4's native `z.toJSONSchema(..., { unrepresentable: "any" })` for the OpenAPI 3.1.0 generator stub with zero extra OpenAPI dependencies.
+  - Served raw OpenAPI JSON at `/api/v1/openapi.json` through `withHandler` (returning `NextResponse.json` directly so OpenAPI clients work while still applying `X-Request-Id`, rate limiting, and error mapping).
+- **Known issues / owner actions needed**: None.

@@ -1,31 +1,24 @@
-import { NextResponse } from "next/server";
+import { getEnv } from "@/core/config/env";
+import { okResult, withHandler } from "@/core/http/withHandler";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const requestId = crypto.randomUUID();
-  const region = process.env.VERCEL_REGION ?? "local";
+export const GET = withHandler({ auth: "public" }, async () => {
+  const env = getEnv();
+  const region = env.VERCEL_REGION ?? "local";
   const version = process.env.npm_package_version ?? "0.1.0";
 
-  return NextResponse.json(
+  return okResult(
     {
-      ok: true,
-      data: {
-        status: "ok",
-        version,
-        region,
-        timestamp: new Date().toISOString(),
-      },
-      meta: {
-        requestId,
-        cached: false,
-      },
+      status: "ok" as const,
+      version,
+      region,
+      timestamp: new Date().toISOString(),
     },
     {
-      status: 200,
       headers: {
         "Cache-Control": "no-store",
       },
     }
   );
-}
+});
