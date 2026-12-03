@@ -23,7 +23,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Implement `modules/risk-calculator/engine` exactly per `02_CALCULATION_SPEC.md` incl. FX helper, validation, warnings, decimal-safe lot rounding.
   AC: all 8 golden cases + ≥15 extra edge tests pass; engine imports nothing from React/Next/DB; benchmark: 100k calcs < 200 ms.
 
-- [ ] **T06 — Instrument catalog + local cache** (needs: T04, T05)
+- [x] **T06 — Instrument catalog + local cache** (needs: T04, T05)
   `GET /instruments`, `GET /instruments/catalog` (etag), Dexie store hydrated from bundled seed JSON first (offline-first), then refreshed in background. Fuse.js instant search.
   AC: typing "xau" returns XAUUSD in < 5 ms from local cache with network off.
 

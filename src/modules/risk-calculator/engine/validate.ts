@@ -7,14 +7,23 @@ function isPositiveFinite(value: number): boolean {
   return Number.isFinite(value) && value > 0;
 }
 
-function invalidInput(message: string, field?: string): ValidationResult {
+function hasNonEmptyText(value: string): boolean {
+  if (value.length === 0) {
+    return false;
+  }
+  const first = value.charCodeAt(0);
+  const last = value.charCodeAt(value.length - 1);
+  if (first > 32 && last > 32) {
+    return true;
+  }
+  return value.trim().length > 0;
+}
+
+function invalidInputError(message: string, field?: string): RiskError {
   return {
-    ok: false,
-    error: {
-      code: "INVALID_INPUT",
-      message,
-      ...(field ? { field } : {}),
-    },
+    code: "INVALID_INPUT",
+    message,
+    ...(field ? { field } : {}),
   };
 }
 
@@ -28,69 +37,76 @@ export function detectTradeDirection(entry: number, sl: number, tp: number): Tra
   return null;
 }
 
-export function validateRiskInput(input: RiskInput): ValidationResult {
-  if (!input.accountCcy || input.accountCcy.trim() === "") {
-    return invalidInput("Account currency is required", "accountCcy");
+export function validateAndDetect(input: RiskInput): TradeDirection | RiskError {
+  if (!hasNonEmptyText(input.accountCcy)) {
+    return invalidInputError("Account currency is required", "accountCcy");
   }
-  if (!input.instrument.quoteCcy || input.instrument.quoteCcy.trim() === "") {
-    return invalidInput("Instrument quote currency is required", "instrument.quoteCcy");
+
+  const { instrument } = input;
+  if (!hasNonEmptyText(instrument.quoteCcy)) {
+    return invalidInputError("Instrument quote currency is required", "instrument.quoteCcy");
   }
   if (!isPositiveFinite(input.balance)) {
-    return invalidInput("Account balance must be a positive number", "balance");
+    return invalidInputError("Account balance must be a positive number", "balance");
   }
   if (!isPositiveFinite(input.leverage)) {
-    return invalidInput("Account leverage must be a positive number", "leverage");
+    return invalidInputError("Account leverage must be a positive number", "leverage");
   }
   if (!isPositiveFinite(input.riskValue)) {
-    return invalidInput("Risk value must be a positive number", "riskValue");
+    return invalidInputError("Risk value must be a positive number", "riskValue");
   }
   if (input.riskMode === "percent" && input.riskValue > 100) {
-    return invalidInput("Risk percentage cannot exceed 100%", "riskValue");
+    return invalidInputError("Risk percentage cannot exceed 100%", "riskValue");
   }
   if (
     input.highRiskPercentThreshold !== undefined &&
     (!Number.isFinite(input.highRiskPercentThreshold) || input.highRiskPercentThreshold <= 0)
   ) {
-    return invalidInput(
+    return invalidInputError(
       "High-risk percentage threshold must be a positive number",
       "highRiskPercentThreshold"
     );
   }
 
   if (!isPositiveFinite(input.entry)) {
-    return invalidInput("Entry price must be a positive number", "entry");
+    return invalidInputError("Entry price must be a positive number", "entry");
   }
   if (!isPositiveFinite(input.sl)) {
-    return invalidInput("Stop Loss price must be a positive number", "sl");
+    return invalidInputError("Stop Loss price must be a positive number", "sl");
   }
   if (!isPositiveFinite(input.tp)) {
-    return invalidInput("Take Profit price must be a positive number", "tp");
+    return invalidInputError("Take Profit price must be a positive number", "tp");
   }
 
-  const { instrument } = input;
   if (!isPositiveFinite(instrument.contractSize)) {
-    return invalidInput("Contract size must be a positive number", "instrument.contractSize");
+    return invalidInputError("Contract size must be a positive number", "instrument.contractSize");
   }
   if (!isPositiveFinite(instrument.pipSize)) {
-    return invalidInput("Pip size must be a positive number", "instrument.pipSize");
+    return invalidInputError("Pip size must be a positive number", "instrument.pipSize");
   }
   if (!Number.isInteger(instrument.digits) || instrument.digits < 0) {
-    return invalidInput("Instrument digits must be a non-negative integer", "instrument.digits");
+    return invalidInputError(
+      "Instrument digits must be a non-negative integer",
+      "instrument.digits"
+    );
   }
   if (!isPositiveFinite(instrument.volumeMin)) {
-    return invalidInput("Minimum lot volume must be a positive number", "instrument.volumeMin");
+    return invalidInputError(
+      "Minimum lot volume must be a positive number",
+      "instrument.volumeMin"
+    );
   }
   if (!isPositiveFinite(instrument.volumeStep)) {
-    return invalidInput("Lot volume step must be a positive number", "instrument.volumeStep");
+    return invalidInputError("Lot volume step must be a positive number", "instrument.volumeStep");
   }
   if (!isPositiveFinite(instrument.volumeMax) || instrument.volumeMax < instrument.volumeMin) {
-    return invalidInput(
+    return invalidInputError(
       "Maximum lot volume must be greater than or equal to minimum lot volume",
       "instrument.volumeMax"
     );
   }
   if (instrument.leverageCap !== undefined && !isPositiveFinite(instrument.leverageCap)) {
-    return invalidInput(
+    return invalidInputError(
       "Instrument leverage cap must be a positive number",
       "instrument.leverageCap"
     );
@@ -99,15 +115,20 @@ export function validateRiskInput(input: RiskInput): ValidationResult {
   const direction = detectTradeDirection(input.entry, input.sl, input.tp);
   if (!direction) {
     return {
-      ok: false,
-      error: {
-        code: "INVALID_LEVELS",
-        message:
-          "Invalid Entry, Stop Loss, and Take Profit ordering. Long trades require SL < Entry < TP; short trades require TP < Entry < SL.",
-        field: "sl",
-      },
+      code: "INVALID_LEVELS",
+      message:
+        "Invalid Entry, Stop Loss, and Take Profit ordering. Long trades require SL < Entry < TP; short trades require TP < Entry < SL.",
+      field: "sl",
     };
   }
 
-  return { ok: true, direction };
+  return direction;
+}
+
+export function validateRiskInput(input: RiskInput): ValidationResult {
+  const result = validateAndDetect(input);
+  if (typeof result === "string") {
+    return { ok: true, direction: result };
+  }
+  return { ok: false, error: result };
 }

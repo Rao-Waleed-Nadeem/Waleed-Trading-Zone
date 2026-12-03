@@ -1,7 +1,7 @@
 import Decimal from "decimal.js-light";
 import { resolveFxCurrency } from "./fx";
 import type { RiskCalculationResult, RiskInput, RiskWarning } from "./types";
-import { validateRiskInput } from "./validate";
+import { validateAndDetect } from "./validate";
 
 const DEFAULT_HIGH_RISK_PERCENT = 2;
 const STALE_FX_AGE_MS = 10 * 60 * 1000;
@@ -69,12 +69,10 @@ export function roundLotsToStep(rawLots: number, volumeStep: number): number {
 }
 
 export function calculateRisk(input: RiskInput): RiskCalculationResult {
-  const validation = validateRiskInput(input);
-  if (!validation.ok) {
-    return validation;
+  const direction = validateAndDetect(input);
+  if (typeof direction !== "string") {
+    return { ok: false, error: direction };
   }
-
-  const { direction } = validation;
   const {
     accountCcy,
     balance,

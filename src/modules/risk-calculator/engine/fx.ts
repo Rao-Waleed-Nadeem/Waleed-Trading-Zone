@@ -3,6 +3,14 @@ import type { FxLookup } from "./types";
 const USD_PARITY_QUOTES = new Set(["USDT"]);
 
 export function normalizeCurrency(currency: string): string {
+  if (currency.length === 3) {
+    const c0 = currency.charCodeAt(0);
+    const c1 = currency.charCodeAt(1);
+    const c2 = currency.charCodeAt(2);
+    if (c0 >= 65 && c0 <= 90 && c1 >= 65 && c1 <= 90 && c2 >= 65 && c2 <= 90) {
+      return currency;
+    }
+  }
   return currency.trim().toUpperCase();
 }
 
