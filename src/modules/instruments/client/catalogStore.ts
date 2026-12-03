@@ -33,6 +33,12 @@ class CatalogStore {
   };
   private readonly listeners = new Set<CatalogListener>();
 
+  constructor() {
+    // Pre-warm Fuse.js JIT once at module init so the first keystroke is sub-millisecond.
+    this.index.search("eur");
+    this.index.search("gold");
+  }
+
   search(query?: string, options?: SearchOptions): CatalogInstrument[] {
     return this.index.search(query, options);
   }

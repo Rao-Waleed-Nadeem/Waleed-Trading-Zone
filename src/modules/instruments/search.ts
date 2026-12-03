@@ -21,7 +21,7 @@ export class InstrumentSearchIndex {
         { name: "name", weight: 0.3 },
         { name: "assetClass", weight: 0.05 },
       ],
-      threshold: 0.35,
+      threshold: 0.3,
       ignoreLocation: true,
       includeScore: true,
       minMatchCharLength: 1,
