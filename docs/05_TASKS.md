@@ -15,7 +15,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   `core/http`: envelope, error classes, `withHandler` (zod validation, error mapping, requestId, in-memory rate limit), `config/env.ts`. Module registry + `ModuleDescriptor` type + OpenAPI generator stub.
   AC: unit tests for envelope/errors; health route uses `withHandler`.
 
-- [ ] **T04 — Database (Neon + Drizzle)** (needs: T02, T03)
+- [x] **T04 — Database (Neon + Drizzle)** (needs: T02, T03)
   Create free Neon project (nearest region), add `DATABASE_URL` to Vercel + `.env.local`. Implement schemas from `03_DATA_MODEL.md` (core tables + Auth.js tables, **not** journal yet), migrations, `pnpm db:seed` from `data/instruments.seed.json`.
   AC: migrations applied on Neon; seed idempotent; `/api/v1/health` reports db ok; Vercel cron (daily) pings health.
 

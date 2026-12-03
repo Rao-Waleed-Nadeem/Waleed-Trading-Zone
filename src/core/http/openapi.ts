@@ -18,9 +18,14 @@ export interface OpenApiDocument {
 }
 
 export const healthResponseSchema = z.object({
-  status: z.literal("ok"),
+  status: z.enum(["ok", "degraded"]),
   version: z.string(),
   region: z.string(),
+  db: z.object({
+    status: z.enum(["ok", "unconfigured", "error"]),
+    latencyMs: z.number().optional(),
+    message: z.string().optional(),
+  }),
   timestamp: z.string(),
 });
 

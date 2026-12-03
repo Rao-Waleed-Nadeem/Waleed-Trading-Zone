@@ -5,6 +5,7 @@ build
 coverage
 pnpm-lock.yaml
 next-env.d.ts
+src/core/db/migrations
 data
 docs
 AGENT_MASTER_PROMPT.md

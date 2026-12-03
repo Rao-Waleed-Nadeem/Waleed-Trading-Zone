@@ -34,3 +34,12 @@ Format:
   - Used Zod v4's native `z.toJSONSchema(..., { unrepresentable: "any" })` for the OpenAPI 3.1.0 generator stub with zero extra OpenAPI dependencies.
   - Served raw OpenAPI JSON at `/api/v1/openapi.json` through `withHandler` (returning `NextResponse.json` directly so OpenAPI clients work while still applying `X-Request-Id`, rate limiting, and error mapping).
 - **Known issues / owner actions needed**: None.
+
+## 2026-12-03 — T04 — Database (Neon + Drizzle)
+- **What changed**: Installed `drizzle-orm@0.45.4`, `@neondatabase/serverless@1.2.2`, `drizzle-kit@0.31.11`, `tsx@4.23.15`, and `dotenv@18.0.10` (with `esbuild` approved in `pnpm-workspace.yaml`). Created Drizzle schemas in `src/core/db/schema/` (`auth.ts`, `instruments.ts`, `accounts.ts`, `index.ts`) covering Auth.js tables (`users`, `accounts_oauth`, `sessions`, `verification_tokens`) and core tables (`broker_profiles`, `instruments` with `lower(symbol)` + `pg_trgm` GIN index, `instrument_overrides`, `trading_accounts`, `balance_events`), omitting journal tables until T14. Added DB client + `pingDatabase()` in `src/core/db/client.ts`, `drizzle.config.ts`, migrations (`0000_extensions.sql`, `0001_core_tables.sql`), idempotent `pnpm db:seed` (`src/core/db/seed.ts`, `seedInstruments.ts`), unit tests (`client.test.ts`, `seedInstruments.test.ts`), `db` ping in `/api/v1/health`, and daily Vercel cron (`0 4 * * *`) in `vercel.json`. Provisioned free Neon project `waleed-trading-zone` (`rapid-night-56896816`, Postgres 18, AWS Singapore `ap-southeast-1`), applied migrations, ran `pnpm db:seed` twice (60 instruments, idempotent), and added `DATABASE_URL` (pooled) + `NEXT_PUBLIC_APP_URL` to `.env.local` and Vercel (Production + Preview).
+- **Live URL**: `https://waleed-trading-zone.vercel.app` (`/api/v1/health` reports `db.status: "ok"`).
+- **Decisions made**:
+  - Created `0000_extensions.sql` (`CREATE EXTENSION IF NOT EXISTS pg_trgm;`) as a separate custom migration before `0001_core_tables.sql` so Drizzle migrations create the `gin_trgm_ops` index cleanly on fresh databases.
+  - Made `seedInstruments` omit overwriting `verified` on conflict update so future owner-verified flags survive re-seeding, while keeping `data/instruments.seed.json` nullable fields (`.nullish()`) aligned with seed data.
+  - Set Vercel cron schedule to `0 4 * * *` (04:00 UTC daily) to keep Neon warm and comply with Vercel Hobby's once-per-day cron limit.
+- **Known issues / owner actions needed**: None for T04. Remember to still verify VebsonFX symbol specs in T11.
