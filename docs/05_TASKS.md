@@ -7,7 +7,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Scaffold Next.js 15 + TS strict + Tailwind + shadcn/ui + pnpm + ESLint + Prettier + Vitest + `.env.example` + GitHub Actions CI (lint, typecheck, test).
   AC: `pnpm dev` runs; CI green on `main`; README with project summary.
 
-- [ ] **T02 — Deploy skeleton to Vercel** (needs: T01)
+- [~] **T02 — Deploy skeleton to Vercel** (needs: T01)
   Import repo into Vercel (Hobby), set production branch `main`, region closest to Pakistan (e.g. `bom1`/`sin1`). Add `/api/v1/health`.
   AC: public `https://…vercel.app` URL loads; `/api/v1/health` returns envelope; **report the URL to the owner**; push to main auto-deploys.
 
