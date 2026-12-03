@@ -19,7 +19,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Create free Neon project (nearest region), add `DATABASE_URL` to Vercel + `.env.local`. Implement schemas from `03_DATA_MODEL.md` (core tables + Auth.js tables, **not** journal yet), migrations, `pnpm db:seed` from `data/instruments.seed.json`.
   AC: migrations applied on Neon; seed idempotent; `/api/v1/health` reports db ok; Vercel cron (daily) pings health.
 
-- [ ] **T05 — Risk engine (pure)** (needs: T01)
+- [x] **T05 — Risk engine (pure)** (needs: T01)
   Implement `modules/risk-calculator/engine` exactly per `02_CALCULATION_SPEC.md` incl. FX helper, validation, warnings, decimal-safe lot rounding.
   AC: all 8 golden cases + ≥15 extra edge tests pass; engine imports nothing from React/Next/DB; benchmark: 100k calcs < 200 ms.
 

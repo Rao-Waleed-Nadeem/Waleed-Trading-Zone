@@ -43,3 +43,11 @@ Format:
   - Made `seedInstruments` omit overwriting `verified` on conflict update so future owner-verified flags survive re-seeding, while keeping `data/instruments.seed.json` nullable fields (`.nullish()`) aligned with seed data.
   - Set Vercel cron schedule to `0 4 * * *` (04:00 UTC daily) to keep Neon warm and comply with Vercel Hobby's once-per-day cron limit.
 - **Known issues / owner actions needed**: None for T04. Remember to still verify VebsonFX symbol specs in T11.
+
+## 2026-12-03 — T05 — Risk engine (pure)
+- **What changed**: Installed `decimal.js-light@2.5.1`. Implemented the pure synchronous risk calculation engine under `src/modules/risk-calculator/engine/` (`types.ts`, `fx.ts`, `validate.ts`, `calculate.ts`, `index.ts`) strictly per `docs/02_CALCULATION_SPEC.md`: input validation, LONG/SHORT auto-detection (`INVALID_LEVELS`), USD-based `createFxLookup` with `USDT` parity & manual overrides (`FX_UNAVAILABLE`), decimal-safe lot-step rounding (`roundLotsToStep`), volumeMin/volumeMax clamping (`BELOW_MIN_LOT`, `CLAMPED_MAX_LOT`), margin & leverageCap checks (`MARGIN_EXCEEDS_BALANCE`, `LOW_FREE_MARGIN`), `HIGH_RISK`, `RR_BELOW_1`, `STALE_FX`, and `pipUnitLabel` (`pips` vs `points`). Added 28 unit tests across `fx.test.ts` and `calculate.test.ts` covering all 8 golden cases, 14+ edge/validation cases, a purity assertion (zero imports from React/Next/DB/Zod), and a 100k calculation benchmark (`73.35 ms` < `200 ms`).
+- **Live URL**: `https://waleed-trading-zone.vercel.app` (pure engine only; calculator UI comes in T07).
+- **Decisions made**:
+  - Cached step metadata (`decimal.js-light` `dp`, integer scale `10^dp`) per `volumeStep` with an integer division fast-path (`steps * intStep / scale`, verified identical to `Decimal.mul(steps).toNumber()` and falling back to `Decimal` for >8 decimals or large integers) plus epsilon guard (`1e-12`) so Golden Case 3 (`USDJPY` `0.029999999999999995 -> 0.03`) and `100k` calcs (< 80 ms) both pass reliably.
+  - Emitted `MARGIN_EXCEEDS_BALANCE` and `LOW_FREE_MARGIN` mutually exclusively (`margin > balance` vs `margin > 50% balance`) and used `1 - 1e-9` epsilon guard on `RR_BELOW_1` so exact 1:1 levels never trigger false warnings from float subtraction.
+- **Known issues / owner actions needed**: None.
