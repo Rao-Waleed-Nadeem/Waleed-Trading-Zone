@@ -115,9 +115,9 @@ export function VerifySpecsScreen() {
       const override = profilesState.overrideMap.get(
         makeOverrideKey(activeProfile.id, inst.symbol)
       );
-      return resolveEffectiveInstrument(inst, override, activeProfile.id);
+      return resolveEffectiveInstrument(inst, override, activeProfile.id, activeProfile.isDefault);
     });
-  }, [activeProfile.id, catalog.instruments, profilesState.overrideMap]);
+  }, [activeProfile.id, activeProfile.isDefault, catalog.instruments, profilesState.overrideMap]);
 
   const counts = useMemo(() => {
     let verified = 0;

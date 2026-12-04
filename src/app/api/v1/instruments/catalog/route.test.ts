@@ -22,7 +22,7 @@ describe("GET /api/v1/instruments/catalog", () => {
     const res200 = await GET(new Request("http://localhost/api/v1/instruments/catalog"));
     expect(res200.status).toBe(200);
     expect(res200.headers.get("etag")).toBe(etag);
-    expect(res200.headers.get("cache-control")).toContain("s-maxage=3600");
+    expect(res200.headers.get("cache-control")).toContain("s-maxage=30");
 
     const body = (await res200.json()) as {
       ok: boolean;

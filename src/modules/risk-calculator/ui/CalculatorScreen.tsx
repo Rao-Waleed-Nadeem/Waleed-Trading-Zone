@@ -195,8 +195,14 @@ export function CalculatorScreen() {
   );
 
   const selectedInstrument: EffectiveCatalogInstrument = useMemo(
-    () => resolveEffectiveInstrument(baseSelectedInstrument, activeOverride, activeProfile.id),
-    [activeOverride, activeProfile.id, baseSelectedInstrument]
+    () =>
+      resolveEffectiveInstrument(
+        baseSelectedInstrument,
+        activeOverride,
+        activeProfile.id,
+        activeProfile.isDefault
+      ),
+    [activeOverride, activeProfile.id, activeProfile.isDefault, baseSelectedInstrument]
   );
 
   // Hydrate catalog + Dexie saved account, broker profiles & levels in background on mount.

@@ -36,7 +36,8 @@ export function hasCustomSpecOverrides(
 export function resolveEffectiveInstrument(
   baseInstrument: CatalogInstrument,
   override: InstrumentSpecOverride | null | undefined,
-  activeProfileId?: string | null
+  activeProfileId?: string | null,
+  activeProfileIsDefault?: boolean
 ): EffectiveCatalogInstrument {
   if (!activeProfileId) {
     return {
@@ -48,10 +49,11 @@ export function resolveEffectiveInstrument(
   }
 
   if (!override) {
+    const inheritCatalogVerified =
+      activeProfileId === DEFAULT_BROKER_PROFILE_ID || Boolean(activeProfileIsDefault);
     return {
       ...baseInstrument,
-      verified:
-        activeProfileId === DEFAULT_BROKER_PROFILE_ID ? Boolean(baseInstrument.verified) : false,
+      verified: inheritCatalogVerified ? Boolean(baseInstrument.verified) : false,
       symbolAlias: null,
       hasOverride: false,
       brokerProfileId: activeProfileId,

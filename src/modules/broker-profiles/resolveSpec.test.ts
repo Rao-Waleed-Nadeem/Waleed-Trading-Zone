@@ -29,7 +29,15 @@ describe("resolveEffectiveInstrument", () => {
     expect(defaultResolved.verified).toBe(true);
     expect(defaultResolved.brokerProfileId).toBe(DEFAULT_BROKER_PROFILE_ID);
 
-    const secondaryResolved = resolveEffectiveInstrument(verifiedBase, null, "profile-b");
+    const defaultByFlag = resolveEffectiveInstrument(
+      verifiedBase,
+      null,
+      "22222222-2222-4000-8000-222222222222",
+      true
+    );
+    expect(defaultByFlag.verified).toBe(true);
+
+    const secondaryResolved = resolveEffectiveInstrument(verifiedBase, null, "profile-b", false);
     expect(secondaryResolved.verified).toBe(false);
     expect(secondaryResolved.hasOverride).toBe(false);
     expect(secondaryResolved.brokerProfileId).toBe("profile-b");

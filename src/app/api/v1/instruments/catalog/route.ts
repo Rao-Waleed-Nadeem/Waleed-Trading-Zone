@@ -3,7 +3,7 @@ import { getFullCatalog, matchesIfNoneMatch } from "@/modules/instruments/server
 
 export const dynamic = "force-dynamic";
 
-const CATALOG_CACHE_CONTROL = "public, s-maxage=3600, stale-while-revalidate=60";
+const CATALOG_CACHE_CONTROL = "public, max-age=0, s-maxage=30, stale-while-revalidate=60";
 
 export const GET = withHandler(
   {
