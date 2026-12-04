@@ -1,3 +1,4 @@
+import { accountsModule } from "./accounts";
 import { instrumentsModule } from "./instruments";
 import { pricesModule } from "./prices";
 import { riskCalculatorModule } from "./risk-calculator";
@@ -41,6 +42,7 @@ export const registeredModules: readonly ModuleDescriptor[] = [
   riskCalculatorModule,
   instrumentsModule,
   pricesModule,
+  accountsModule,
 ];
 
 export const moduleRegistry = createModuleRegistry(registeredModules);

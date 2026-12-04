@@ -35,7 +35,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   `GET /fx/rates` (Frankfurter, cached 60 s), `GET /prices` (Yahoo chart w/ fallback; Binance WS direct in browser for crypto). Client FX cache in memory + IndexedDB, background refresh every 60 s, freshness indicator, manual FX override input.
   AC: JPY/EUR/GBP accounts compute correctly (golden cases 3 & 6); "Pull live price" fills entry; provider failure degrades gracefully with message.
 
-- [ ] **T09 — Accounts (one-time setup) & auth** (needs: T04, T07)
+- [~] **T09 — Accounts (one-time setup) & auth** (needs: T04, T07)
   Auth.js v5 (GitHub/Google). Accounts module: create account wizard (name, currency, balance, leverage, default risk mode/value), edit inline from calculator, `balance_events`. Local-first with sync endpoint.
   AC: works logged-out (local) and logged-in (synced across devices); calculator pulls balance/risk from active account; mandatory inputs enforced (no lot output until all valid).
 

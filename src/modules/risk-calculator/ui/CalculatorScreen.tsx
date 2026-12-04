@@ -1,14 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
   CheckIcon,
   CopyIcon,
+  PlusIcon,
   RefreshCwIcon,
   RotateCcwIcon,
   SlidersHorizontalIcon,
+  WalletIcon,
   WifiIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import {
+  accountsStore,
+  fetchClientAuthStatus,
+  selectActiveAccount,
+} from "@/modules/accounts/client";
+import type { TradingAccount } from "@/modules/accounts/types";
+import { AccountWizardDialog } from "@/modules/accounts/ui/AccountWizardDialog";
 import { catalogStore, type CatalogInstrument } from "@/modules/instruments";
 import {
   computeRateAgeMs,
@@ -54,10 +64,27 @@ const ACCOUNT_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZ
 
 const SERVER_SNAPSHOT = catalogStore.getSnapshot();
 const SERVER_FX_SNAPSHOT = fxStore.getSnapshot();
+const SERVER_ACCOUNTS_SNAPSHOT = accountsStore.getSnapshot();
 
 function formatQuotePrice(price: number, digits: number): string {
   const clampedDigits = Math.max(0, Math.min(digits, 8));
   return price.toFixed(clampedDigits);
+}
+
+function accountToStrings(account: TradingAccount): {
+  balance: string;
+  currency: string;
+  leverage: string;
+  riskMode: RiskMode;
+  riskValue: string;
+} {
+  return {
+    balance: String(account.balance),
+    currency: account.currency,
+    leverage: String(account.leverage),
+    riskMode: account.defaultRiskMode,
+    riskValue: String(account.defaultRiskValue),
+  };
 }
 
 export function CalculatorScreen() {
@@ -73,12 +100,22 @@ export function CalculatorScreen() {
     () => SERVER_FX_SNAPSHOT
   );
 
+  const accountsState = useSyncExternalStore(
+    (listener) => accountsStore.subscribe(listener),
+    () => accountsStore.getSnapshot(),
+    () => SERVER_ACCOUNTS_SNAPSHOT
+  );
+
+  const activeAccount = selectActiveAccount(accountsState);
+
   const [symbol, setSymbol] = useState<string>(DEFAULT_SYMBOL);
   const [balanceStr, setBalanceStr] = useState<string>(DEFAULT_CALCULATOR_ACCOUNT.balance);
   const [accountCcy, setAccountCcy] = useState<string>(DEFAULT_CALCULATOR_ACCOUNT.currency);
   const [leverageStr, setLeverageStr] = useState<string>(DEFAULT_CALCULATOR_ACCOUNT.leverage);
   const [riskMode, setRiskMode] = useState<RiskMode>(DEFAULT_CALCULATOR_ACCOUNT.riskMode);
   const [riskValueStr, setRiskValueStr] = useState<string>(DEFAULT_CALCULATOR_ACCOUNT.riskValue);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [cloudSyncedUser, setCloudSyncedUser] = useState(false);
 
   const [entryStr, setEntryStr] = useState<string>("");
   const [slStr, setSlStr] = useState<string>("");
@@ -105,6 +142,9 @@ export function CalculatorScreen() {
     levels: false,
   });
 
+  const lastAppliedAccountIdRef = useRef<string | null>(null);
+  const committedBalanceRef = useRef<number | null>(null);
+
   const entryInputRef = useRef<HTMLInputElement>(null);
   const slInputRef = useRef<HTMLInputElement>(null);
   const tpInputRef = useRef<HTMLInputElement>(null);
@@ -123,7 +163,7 @@ export function CalculatorScreen() {
     let active = true;
 
     async function hydrate() {
-      await catalogStore.initSync();
+      await Promise.all([catalogStore.initSync(), accountsStore.hydrateFromLocalDb()]);
       const [savedAccount, savedSymbol] = await Promise.all([
         loadCalculatorAccount(),
         loadLastSymbol(),
@@ -131,7 +171,17 @@ export function CalculatorScreen() {
 
       if (!active) return;
 
-      if (savedAccount && !dirtyRef.current.account) {
+      const hydratedActiveAccount = selectActiveAccount(accountsStore.getSnapshot());
+      if (hydratedActiveAccount && !dirtyRef.current.account) {
+        const mapped = accountToStrings(hydratedActiveAccount);
+        setBalanceStr(mapped.balance);
+        setAccountCcy(mapped.currency);
+        setLeverageStr(mapped.leverage);
+        setRiskMode(mapped.riskMode);
+        setRiskValueStr(mapped.riskValue);
+        lastAppliedAccountIdRef.current = hydratedActiveAccount.id;
+        committedBalanceRef.current = hydratedActiveAccount.balance;
+      } else if (savedAccount && !dirtyRef.current.account) {
         setBalanceStr(savedAccount.balance);
         setAccountCcy(savedAccount.currency);
         setLeverageStr(savedAccount.leverage);
@@ -145,11 +195,31 @@ export function CalculatorScreen() {
       }
 
       const savedLevels = await loadInstrumentLevels(targetSymbol);
-      if (!active || !savedLevels || dirtyRef.current.levels) return;
+      if (active && savedLevels && !dirtyRef.current.levels) {
+        setEntryStr(savedLevels.entry);
+        setSlStr(savedLevels.sl);
+        setTpStr(savedLevels.tp);
+      }
 
-      setEntryStr(savedLevels.entry);
-      setSlStr(savedLevels.sl);
-      setTpStr(savedLevels.tp);
+      const authStatus = await fetchClientAuthStatus();
+      if (!active) return;
+      if (authStatus.authenticated) {
+        setCloudSyncedUser(true);
+        const syncRes = await accountsStore.syncWithServer();
+        if (active && syncRes.synced && !dirtyRef.current.account) {
+          const syncedActive = selectActiveAccount(accountsStore.getSnapshot());
+          if (syncedActive) {
+            const mapped = accountToStrings(syncedActive);
+            setBalanceStr(mapped.balance);
+            setAccountCcy(mapped.currency);
+            setLeverageStr(mapped.leverage);
+            setRiskMode(mapped.riskMode);
+            setRiskValueStr(mapped.riskValue);
+            lastAppliedAccountIdRef.current = syncedActive.id;
+            committedBalanceRef.current = syncedActive.balance;
+          }
+        }
+      }
     }
 
     void hydrate();
@@ -185,17 +255,106 @@ export function CalculatorScreen() {
     };
   }, [selectedInstrument.binanceSymbol, selectedInstrument.symbol]);
 
+  const applyAccountToInputs = useCallback((account: TradingAccount) => {
+    const mapped = accountToStrings(account);
+    setBalanceStr(mapped.balance);
+    setAccountCcy(mapped.currency);
+    setLeverageStr(mapped.leverage);
+    setRiskMode(mapped.riskMode);
+    setRiskValueStr(mapped.riskValue);
+    lastAppliedAccountIdRef.current = account.id;
+    committedBalanceRef.current = account.balance;
+    dirtyRef.current.account = false;
+  }, []);
+
+  useEffect(() => {
+    if (activeAccount && activeAccount.id !== lastAppliedAccountIdRef.current) {
+      applyAccountToInputs(activeAccount);
+    }
+  }, [activeAccount, applyAccountToInputs]);
+
   const persistAccount = useCallback(
-    (next: {
-      balance: string;
-      currency: string;
-      leverage: string;
-      riskMode: RiskMode;
-      riskValue: string;
-    }) => {
+    (
+      next: {
+        balance: string;
+        currency: string;
+        leverage: string;
+        riskMode: RiskMode;
+        riskValue: string;
+      },
+      options?: { autoSync?: boolean }
+    ) => {
       void saveCalculatorAccount(next);
+
+      const currentActive = selectActiveAccount(accountsStore.getSnapshot());
+      if (!currentActive) return;
+
+      const parsedBal = parseDecimalInput(next.balance);
+      const parsedLev = parseDecimalInput(next.leverage);
+      const parsedRiskVal = parseDecimalInput(next.riskValue);
+
+      const patch: {
+        balance?: number;
+        currency?: string;
+        leverage?: number;
+        defaultRiskMode?: RiskMode;
+        defaultRiskValue?: number;
+      } = {};
+
+      if (parsedBal !== null && parsedBal > 0) {
+        patch.balance = parsedBal;
+      }
+      if (/^[A-Za-z]{3}$/.test(next.currency.trim())) {
+        patch.currency = next.currency.trim().toUpperCase();
+      }
+      if (parsedLev !== null && parsedLev >= 1 && parsedLev <= 5000) {
+        patch.leverage = Math.round(parsedLev);
+      }
+      patch.defaultRiskMode = next.riskMode;
+      if (
+        parsedRiskVal !== null &&
+        parsedRiskVal > 0 &&
+        (next.riskMode === "amount" || parsedRiskVal <= 100)
+      ) {
+        patch.defaultRiskValue = parsedRiskVal;
+      }
+
+      void accountsStore.updateAccount(currentActive.id, patch, {
+        recordBalanceEvent: false,
+        autoSync: options?.autoSync ?? true,
+      });
     },
     []
+  );
+
+  const handleBalanceBlur = useCallback(() => {
+    const currentActive = selectActiveAccount(accountsStore.getSnapshot());
+    const parsedBal = parseDecimalInput(balanceStr);
+    if (!currentActive || parsedBal === null || parsedBal <= 0) {
+      return;
+    }
+
+    const previous = committedBalanceRef.current ?? currentActive.balance;
+    if (Number(parsedBal.toFixed(2)) !== Number(previous.toFixed(2))) {
+      committedBalanceRef.current = Number(parsedBal.toFixed(2));
+      void accountsStore.commitBalanceAuditEvent(
+        currentActive.id,
+        previous,
+        parsedBal,
+        "adjustment",
+        "Inline calculator balance adjustment"
+      );
+    }
+  }, [balanceStr]);
+
+  const handleSelectActiveAccount = useCallback(
+    async (accountId: string) => {
+      const updated = await accountsStore.setActiveAccount(accountId);
+      if (updated) {
+        applyAccountToInputs(updated);
+      }
+    },
+    [applyAccountToInputs]
   );
 
   const handleSelectInstrument = useCallback((nextInstrument: CatalogInstrument) => {
@@ -275,6 +434,15 @@ export function CalculatorScreen() {
   if (parsedEntry === null) missingMandatory.push("Entry");
   if (parsedSl === null) missingMandatory.push("Stop Loss");
   if (parsedTp === null) missingMandatory.push("Take Profit");
+
+  const availableCurrencies = useMemo(() => {
+    const base: string[] = [...ACCOUNT_CURRENCIES];
+    const upper = accountCcy.trim().toUpperCase();
+    if (upper && !base.includes(upper)) {
+      base.push(upper);
+    }
+    return base;
+  }, [accountCcy]);
 
   const quoteFxCcy = resolveFxCurrency(selectedInstrument.quoteCcy);
   const accountFxCcy = resolveFxCurrency(accountCcy);
@@ -468,7 +636,7 @@ export function CalculatorScreen() {
   const isUsdParity = isUsdParityCurrency(selectedInstrument.quoteCcy);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-2.5 px-3 py-3 sm:py-5">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-2 px-3 py-2.5 sm:py-4">
       {/* Top Header */}
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -505,16 +673,33 @@ export function CalculatorScreen() {
                   : "Sync-Free Calc"}
           </button>
         </div>
-        {(entryStr || slStr || tpStr) && (
-          <button
-            type="button"
-            onClick={() => updateLevels("", "", "")}
-            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/accounts"
+            data-testid="accounts-nav-link"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
           >
-            <RotateCcwIcon className="size-3" />
-            Clear
-          </button>
-        )}
+            <WalletIcon className="size-3 text-muted-foreground" />
+            Accounts
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                cloudSyncedUser ? "bg-emerald-400" : "bg-muted-foreground/60"
+              )}
+              aria-hidden="true"
+            />
+          </Link>
+          {(entryStr || slStr || tpStr) && (
+            <button
+              type="button"
+              onClick={() => updateLevels("", "", "")}
+              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              Clear
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Instrument Picker + Spec summary */}
@@ -558,92 +743,139 @@ export function CalculatorScreen() {
         </div>
       </section>
 
-      {/* Temporary Manual Account Row (Balance / Ccy / Leverage) */}
-      <section className="grid grid-cols-[1.2fr_0.85fr_0.95fr] gap-2">
-        <div className="space-y-1">
-          <Label htmlFor="balance-input" className="text-[11px] text-muted-foreground">
-            Balance
-          </Label>
-          <Input
-            id="balance-input"
-            data-testid="balance-input"
-            inputMode="decimal"
-            value={balanceStr}
-            onChange={(e) => {
-              dirtyRef.current.account = true;
-              const val = e.target.value;
-              setBalanceStr(val);
-              persistAccount({
-                balance: val,
-                currency: accountCcy,
-                leverage: leverageStr,
-                riskMode,
-                riskValue: riskValueStr,
-              });
-            }}
-            placeholder="1000"
-            className="h-10 font-mono text-sm tabular-nums"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <Label htmlFor="currency-select" className="text-[11px] text-muted-foreground">
-            Account Ccy
-          </Label>
-          <select
-            id="currency-select"
-            data-testid="currency-select"
-            value={accountCcy}
-            onChange={(e) => {
-              dirtyRef.current.account = true;
-              const val = e.target.value;
-              setAccountCcy(val);
-              persistAccount({
-                balance: balanceStr,
-                currency: val,
-                leverage: leverageStr,
-                riskMode,
-                riskValue: riskValueStr,
-              });
-            }}
-            className="h-10 w-full rounded-lg border border-input bg-input/30 px-2 font-mono text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {ACCOUNT_CURRENCIES.map((ccy) => (
-              <option key={ccy} value={ccy} className="bg-popover text-popover-foreground">
-                {ccy}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1">
-          <Label htmlFor="leverage-input" className="text-[11px] text-muted-foreground">
-            Leverage
-          </Label>
-          <div className="relative flex items-center">
-            <span className="pointer-events-none absolute left-2.5 font-mono text-xs text-muted-foreground">
-              1:
+      {/* Active Account Selector + Inline Editable Account Row */}
+      <section className="space-y-1.5">
+        <div className="flex h-6 items-center justify-between gap-2 px-0.5 text-[11px]">
+          {accountsState.accounts.length > 0 ? (
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 text-muted-foreground">Account:</span>
+              <select
+                aria-label="Active trading account"
+                data-testid="active-account-select"
+                value={activeAccount?.id ?? ""}
+                onChange={(e) => void handleSelectActiveAccount(e.target.value)}
+                className="h-6 max-w-48 truncate rounded border border-border bg-card px-1.5 text-[11px] font-medium text-foreground outline-none focus-visible:border-ring"
+              >
+                {accountsState.accounts.map((acc) => (
+                  <option
+                    key={acc.id}
+                    value={acc.id}
+                    className="bg-popover text-popover-foreground"
+                  >
+                    {acc.name} ({acc.currency})
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <span data-testid="no-account-badge" className="text-muted-foreground">
+              Quick local account
             </span>
+          )}
+
+          <button
+            type="button"
+            data-testid="calculator-new-account-button"
+            onClick={() => setWizardOpen(true)}
+            className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <PlusIcon className="size-3" />
+            {accountsState.accounts.length > 0 ? "New" : "Setup account"}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-[1.2fr_0.85fr_0.95fr] gap-2">
+          <div className="space-y-1">
+            <Label htmlFor="balance-input" className="text-[11px] text-muted-foreground">
+              Balance *
+            </Label>
             <Input
-              id="leverage-input"
-              data-testid="leverage-input"
+              id="balance-input"
+              data-testid="balance-input"
               inputMode="decimal"
-              value={leverageStr}
+              value={balanceStr}
+              aria-invalid={parsedBalance === null || parsedBalance <= 0}
               onChange={(e) => {
                 dirtyRef.current.account = true;
                 const val = e.target.value;
-                setLeverageStr(val);
+                setBalanceStr(val);
+                persistAccount(
+                  {
+                    balance: val,
+                    currency: accountCcy,
+                    leverage: leverageStr,
+                    riskMode,
+                    riskValue: riskValueStr,
+                  },
+                  { autoSync: false }
+                );
+              }}
+              onBlur={handleBalanceBlur}
+              placeholder="1000"
+              className="h-10 font-mono text-sm tabular-nums"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="currency-select" className="text-[11px] text-muted-foreground">
+              Account Ccy
+            </Label>
+            <select
+              id="currency-select"
+              data-testid="currency-select"
+              value={accountCcy}
+              onChange={(e) => {
+                dirtyRef.current.account = true;
+                const val = e.target.value;
+                setAccountCcy(val);
                 persistAccount({
                   balance: balanceStr,
-                  currency: accountCcy,
-                  leverage: val,
+                  currency: val,
+                  leverage: leverageStr,
                   riskMode,
                   riskValue: riskValueStr,
                 });
               }}
-              placeholder="100"
-              className="h-10 pl-6 font-mono text-sm tabular-nums"
-            />
+              className="h-10 w-full rounded-lg border border-input bg-input/30 px-2 font-mono text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {availableCurrencies.map((ccy) => (
+                <option key={ccy} value={ccy} className="bg-popover text-popover-foreground">
+                  {ccy}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="leverage-input" className="text-[11px] text-muted-foreground">
+              Leverage *
+            </Label>
+            <div className="relative flex items-center">
+              <span className="pointer-events-none absolute left-2.5 font-mono text-xs text-muted-foreground">
+                1:
+              </span>
+              <Input
+                id="leverage-input"
+                data-testid="leverage-input"
+                inputMode="decimal"
+                value={leverageStr}
+                aria-invalid={parsedLeverage === null || parsedLeverage < 1}
+                onChange={(e) => {
+                  dirtyRef.current.account = true;
+                  const val = e.target.value;
+                  setLeverageStr(val);
+                  persistAccount({
+                    balance: balanceStr,
+                    currency: accountCcy,
+                    leverage: val,
+                    riskMode,
+                    riskValue: riskValueStr,
+                  });
+                }}
+                placeholder="100"
+                className="h-10 pl-6 font-mono text-sm tabular-nums"
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -826,6 +1058,9 @@ export function CalculatorScreen() {
             data-testid="risk-input"
             inputMode="decimal"
             value={riskValueStr}
+            aria-invalid={
+              parsedRisk === null || parsedRisk <= 0 || (riskMode === "percent" && parsedRisk > 100)
+            }
             onChange={(e) => {
               dirtyRef.current.account = true;
               const val = e.target.value;
@@ -1164,6 +1399,12 @@ export function CalculatorScreen() {
           </div>
         </div>
       </section>
+
+      <AccountWizardDialog
+        open={wizardOpen}
+        onOpenChange={setWizardOpen}
+        onCreated={(acc) => applyAccountToInputs(acc)}
+      />
     </main>
   );
 }
