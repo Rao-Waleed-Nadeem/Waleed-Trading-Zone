@@ -69,3 +69,20 @@ Format:
   - Kept UI exports out of `src/modules/risk-calculator/index.ts` so `src/modules/registry.ts` and server API routes never import `"use client"` JSX modules.
   - Guarded async Dexie hydration with per-section `dirtyRef` flags so fast initial typing or test automation never gets overwritten by background IndexedDB reads.
 - **Known issues / owner actions needed**: None for T07. Live FX rate fetching (`GET /fx/rates`) and live price pull are next in T08 (meanwhile, cross-currency pairs prompt for an inline manual rate).
+
+## 2026-12-04 — T08 Complete (FX rates, live price providers & client FX cache)
+- **What was built**:
+  - **Resilience utilities** (`src/modules/prices/resilience.ts` + `resilience.test.ts`): shared `CircuitBreaker` (3 failures → open 60 s, half-open recovery), `fetchWithTimeoutAndRetry` (4 s timeout, 1 retry on 429/5xx/network errors), and `TtlMemoryCache`.
+  - **Server FX & Price endpoints + OpenAPI module**:
+    - `GET /api/v1/fx/rates` (`src/modules/prices/providers/frankfurter.ts`, `openErApi.ts`, `server/fxService.ts`, `src/app/api/v1/fx/rates/route.ts`): USD-based FX conversion rates cached 60 s in memory and at the edge (`Cache-Control: public, s-maxage=60, stale-while-revalidate=30`) with Frankfurter primary + Open ER API fallback chain.
+    - `GET /api/v1/prices` (`src/modules/prices/providers/symbolMap.ts`, `yahoo.ts`, `binance.ts`, `twelvedata.ts`, `server/priceService.ts`, `src/app/api/v1/prices/route.ts`): multi-symbol price quote endpoint cached 5 s (`Cache-Control: public, s-maxage=5, stale-while-revalidate=10`) using Yahoo Finance chart primary with Binance REST and optional Twelve Data fallbacks, mapped cleanly to `502 PROVIDER_UNAVAILABLE` on total upstream failure.
+    - Registered `pricesModule` in `src/modules/prices/index.ts` and `src/modules/registry.ts` (included in `/api/v1/openapi.json`).
+  - **Client FX store & live price controls** (`src/modules/prices/client/fxStore.ts`, `freshness.ts`, `livePrice.ts`, and `src/modules/risk-calculator/ui/CalculatorScreen.tsx`):
+    - Synchronous memory + Dexie IndexedDB (`kv` `"fx:rates"` & `"fx:overrides"`) FX cache with 60 s background refresh, clickable FX freshness badge (`FX ... ago` / `FX Offline`), `STALE_FX` age calculation, and persistent manual FX override panel with pair-direction toggle (`⇄`, e.g., `JPY/USD ↔ USD/JPY`).
+    - Explicit `"Pull live price"` button next to Entry Price (never auto-overwrites user-typed inputs), direct browser Binance miniTicker WebSocket subscription for crypto pairs (`binanceSymbol`), USDT 1:1 parity indicator, and graceful provider error messages.
+  - **E2E coverage** (`tests/e2e/calculator.spec.ts`): verified Golden Cases 1, 3 (`USDJPY` 0.03), and 6 (`EURUSD` on `EUR` 0.02), `GBP` conversion, manual FX override + pair flip (`USD/JPY = 150`), `"Pull live price"`, and provider failure degradation on mobile (`390x844`).
+- **Checks passing**: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (27 files, 105 tests), `pnpm build`, and `pnpm test:e2e` (3 Playwright mobile tests).
+- **Decisions made**:
+  - Ordered server crypto price fallback as `Yahoo -> Binance -> TwelveData` because Binance REST API can return HTTP `451` from US serverless regions, while browser clients stream crypto ticks directly via Binance WebSocket and fall back cleanly to `/api/v1/prices`.
+  - Classified upstream `404` / symbol-not-found errors separately (`ProviderSymbolNotFoundError`) so unknown ticker lookups do not trip provider circuit breakers for valid symbols.
+- **Known issues / owner actions needed**: None for T08 (next up: `T09 — Accounts (one-time setup) & auth`).

@@ -31,7 +31,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Build the calculator page per UX requirements: instrument picker, Entry/SL/TP, risk chips, % / $ toggle, big lot output, stats, warnings, copy button. Temporary manual account fields (balance, currency, leverage) stored in Dexie.
   AC: recalculates on each keystroke with no network; works at 390 px wide; Playwright smoke test fills inputs and asserts lot size for golden case 1.
 
-- [ ] **T08 — FX rates & prices** (needs: T03, T07)
+- [x] **T08 — FX rates & prices** (needs: T03, T07)
   `GET /fx/rates` (Frankfurter, cached 60 s), `GET /prices` (Yahoo chart w/ fallback; Binance WS direct in browser for crypto). Client FX cache in memory + IndexedDB, background refresh every 60 s, freshness indicator, manual FX override input.
   AC: JPY/EUR/GBP accounts compute correctly (golden cases 3 & 6); "Pull live price" fills entry; provider failure degrades gracefully with message.
 

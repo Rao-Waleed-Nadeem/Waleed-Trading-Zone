@@ -6,7 +6,10 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   CopyIcon,
+  RefreshCwIcon,
   RotateCcwIcon,
+  SlidersHorizontalIcon,
+  WifiIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,9 +18,22 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { catalogStore, type CatalogInstrument } from "@/modules/instruments";
 import {
+  computeRateAgeMs,
+  formatConversionRate,
+  formatRateAge,
+  fxStore,
+  type LiveTickUpdate,
+  normalizeOverridePairKey,
+  pullLivePrice,
+  type StreamConnectionStatus,
+  subscribeBinanceTicker,
+} from "@/modules/prices/client";
+import {
   calculateRisk,
   createFxLookup,
   detectTradeDirection,
+  isUsdParityCurrency,
+  resolveFxCurrency,
   type RiskMode,
 } from "@/modules/risk-calculator/engine";
 import {
@@ -37,12 +53,24 @@ const RISK_CHIPS = ["0.25", "0.5", "1", "2"] as const;
 const ACCOUNT_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "PKR"] as const;
 
 const SERVER_SNAPSHOT = catalogStore.getSnapshot();
+const SERVER_FX_SNAPSHOT = fxStore.getSnapshot();
+
+function formatQuotePrice(price: number, digits: number): string {
+  const clampedDigits = Math.max(0, Math.min(digits, 8));
+  return price.toFixed(clampedDigits);
+}
 
 export function CalculatorScreen() {
   const catalog = useSyncExternalStore(
     (listener) => catalogStore.subscribe(listener),
     () => catalogStore.getSnapshot(),
     () => SERVER_SNAPSHOT
+  );
+
+  const fxState = useSyncExternalStore(
+    (listener) => fxStore.subscribe(listener),
+    () => fxStore.getSnapshot(),
+    () => SERVER_FX_SNAPSHOT
   );
 
   const [symbol, setSymbol] = useState<string>(DEFAULT_SYMBOL);
@@ -55,7 +83,19 @@ export function CalculatorScreen() {
   const [entryStr, setEntryStr] = useState<string>("");
   const [slStr, setSlStr] = useState<string>("");
   const [tpStr, setTpStr] = useState<string>("");
-  const [manualFxRates, setManualFxRates] = useState<Record<string, string>>({});
+  const [manualFxDrafts, setManualFxDrafts] = useState<Record<string, string>>({});
+  const [invertManualPair, setInvertManualPair] = useState(false);
+  const [fxPanelOpen, setFxPanelOpen] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(0);
+
+  const [liveTick, setLiveTick] = useState<LiveTickUpdate | null>(null);
+  const [wsStatus, setWsStatus] = useState<StreamConnectionStatus>("closed");
+  const [isPullingPrice, setIsPullingPrice] = useState(false);
+  const [priceStatus, setPriceStatus] = useState<{
+    kind: "ok" | "error";
+    message: string;
+  } | null>(null);
+
   const [copied, setCopied] = useState(false);
 
   // Prevent async Dexie hydration from overwriting fields the user already started typing into.
@@ -113,11 +153,37 @@ export function CalculatorScreen() {
     }
 
     void hydrate();
+    setNowMs(Date.now());
+    const stopFxRefresh = fxStore.startBackgroundRefresh();
+    const clockTimer = window.setInterval(() => setNowMs(Date.now()), 5_000);
 
     return () => {
       active = false;
+      stopFxRefresh();
+      window.clearInterval(clockTimer);
     };
   }, []);
+
+  // Direct browser Binance WebSocket for crypto pairs; updates preview tick without overwriting Entry input.
+  useEffect(() => {
+    setPriceStatus(null);
+    setLiveTick((prev) => (prev?.symbol === selectedInstrument.symbol ? prev : null));
+
+    const binanceSymbol = selectedInstrument.binanceSymbol;
+    if (!binanceSymbol) {
+      setWsStatus("closed");
+      return;
+    }
+
+    const unsubscribe = subscribeBinanceTicker(selectedInstrument.symbol, binanceSymbol, {
+      onTick: (tick) => setLiveTick(tick),
+      onStatus: (status) => setWsStatus(status),
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [selectedInstrument.binanceSymbol, selectedInstrument.symbol]);
 
   const persistAccount = useCallback(
     (next: {
@@ -210,18 +276,78 @@ export function CalculatorScreen() {
   if (parsedSl === null) missingMandatory.push("Stop Loss");
   if (parsedTp === null) missingMandatory.push("Take Profit");
 
-  const parsedManualFx = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const [pair, rawRate] of Object.entries(manualFxRates)) {
-      const parsed = parseDecimalInput(rawRate);
-      if (parsed !== null && parsed > 0) {
-        out[pair] = parsed;
-      }
-    }
-    return out;
-  }, [manualFxRates]);
+  const quoteFxCcy = resolveFxCurrency(selectedInstrument.quoteCcy);
+  const accountFxCcy = resolveFxCurrency(accountCcy);
+  const needsFxConversion = quoteFxCcy !== accountFxCcy;
+  const activeFxPair = needsFxConversion
+    ? normalizeOverridePairKey(quoteFxCcy, accountFxCcy)
+    : null;
+  const inverseFxPair = needsFxConversion
+    ? normalizeOverridePairKey(accountFxCcy, quoteFxCcy)
+    : null;
 
-  const fxLookup = useMemo(() => createFxLookup({}, parsedManualFx), [parsedManualFx]);
+  const hasActiveManualFx = useMemo(() => {
+    if (!activeFxPair || !inverseFxPair) return false;
+    return (
+      typeof fxState.manualOverrides[activeFxPair] === "number" ||
+      typeof fxState.manualOverrides[inverseFxPair] === "number"
+    );
+  }, [activeFxPair, fxState.manualOverrides, inverseFxPair]);
+
+  const fxLookup = useMemo(
+    () => createFxLookup(fxState.rates, fxState.manualOverrides),
+    [fxState.manualOverrides, fxState.rates]
+  );
+
+  const activeConversionRate = useMemo(() => {
+    if (!needsFxConversion) return 1;
+    return fxLookup(selectedInstrument.quoteCcy, accountCcy);
+  }, [accountCcy, fxLookup, needsFxConversion, selectedInstrument.quoteCcy]);
+
+  const fxAgeMs = useMemo(() => {
+    if (hasActiveManualFx) {
+      return 0;
+    }
+    return nowMs > 0 ? computeRateAgeMs(fxState.asOf, nowMs) : undefined;
+  }, [fxState.asOf, hasActiveManualFx, nowMs]);
+
+  const displayManualPair =
+    activeFxPair && inverseFxPair ? (invertManualPair ? inverseFxPair : activeFxPair) : null;
+
+  const handleManualFxChange = useCallback(
+    (pair: string, rawVal: string, altPair?: string | null) => {
+      setManualFxDrafts((prev) => ({ ...prev, [pair]: rawVal }));
+      if (altPair && fxState.manualOverrides[altPair] !== undefined) {
+        void fxStore.setManualOverride(altPair, null);
+      }
+      if (rawVal.trim() === "") {
+        void fxStore.setManualOverride(pair, null);
+        return;
+      }
+      const parsed = parseDecimalInput(rawVal);
+      if (parsed !== null && parsed > 0) {
+        void fxStore.setManualOverride(pair, parsed);
+      }
+    },
+    [fxState.manualOverrides]
+  );
+
+  const handleFlipManualPair = useCallback(() => {
+    setInvertManualPair((prev) => !prev);
+  }, []);
+
+  const handleClearManualFx = useCallback((pair: string, altPair?: string | null) => {
+    setManualFxDrafts((prev) => {
+      const next = { ...prev };
+      delete next[pair];
+      if (altPair) delete next[altPair];
+      return next;
+    });
+    void fxStore.setManualOverride(pair, null);
+    if (altPair) {
+      void fxStore.setManualOverride(altPair, null);
+    }
+  }, []);
 
   const calcResult = useMemo(() => {
     if (
@@ -246,9 +372,11 @@ export function CalculatorScreen() {
       tp: parsedTp,
       instrument: selectedInstrument,
       fx: fxLookup,
+      fxAgeMs,
     });
   }, [
     accountCcy,
+    fxAgeMs,
     fxLookup,
     parsedBalance,
     parsedEntry,
@@ -294,6 +422,51 @@ export function CalculatorScreen() {
     }
   }
 
+  async function handlePullLivePrice() {
+    dirtyRef.current.levels = true;
+
+    const currentTs = Date.now();
+    if (
+      selectedInstrument.binanceSymbol &&
+      liveTick &&
+      liveTick.symbol === selectedInstrument.symbol &&
+      wsStatus === "live" &&
+      currentTs - Date.parse(liveTick.asOf) < 15_000
+    ) {
+      const formatted = formatQuotePrice(liveTick.price, selectedInstrument.digits);
+      updateLevels(formatted, slStr, tpStr);
+      setPriceStatus({
+        kind: "ok",
+        message: `${selectedInstrument.symbol} ${formatted} (${formatRateAge(liveTick.asOf, currentTs)} · Binance WS)`,
+      });
+      return;
+    }
+
+    setIsPullingPrice(true);
+    try {
+      const result = await pullLivePrice(selectedInstrument.symbol);
+      if (result.ok) {
+        const formatted = formatQuotePrice(result.quote.price, selectedInstrument.digits);
+        updateLevels(formatted, slStr, tpStr);
+        setPriceStatus({
+          kind: "ok",
+          message: `${result.quote.symbol} ${formatted} (${formatRateAge(result.quote.asOf, Date.now())} · ${result.quote.source})`,
+        });
+      } else {
+        setPriceStatus({
+          kind: "error",
+          message: result.message,
+        });
+      }
+    } finally {
+      setIsPullingPrice(false);
+    }
+  }
+
+  const hasCachedFx = Object.keys(fxState.rates).length > 0;
+  const fxAgeLabel = fxState.asOf && nowMs > 0 ? formatRateAge(fxState.asOf, nowMs) : null;
+  const isUsdParity = isUsdParityCurrency(selectedInstrument.quoteCcy);
+
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-2.5 px-3 py-3 sm:py-5">
       {/* Top Header */}
@@ -302,10 +475,35 @@ export function CalculatorScreen() {
           <h1 className="text-sm font-semibold tracking-tight text-foreground">
             Waleed Trading Zone
           </h1>
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
-            <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-            Sync-Free Calc
-          </span>
+          <button
+            type="button"
+            data-testid="fx-status-pill"
+            onClick={() => setFxPanelOpen((open) => !open)}
+            title="View FX freshness or set manual FX override"
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors",
+              fxState.error
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
+            )}
+          >
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                fxState.error ? "bg-amber-400" : "bg-emerald-400"
+              )}
+              aria-hidden="true"
+            />
+            {fxState.error
+              ? hasCachedFx && fxAgeLabel
+                ? `FX ${fxAgeLabel}`
+                : "FX Offline"
+              : fxAgeLabel
+                ? `FX ${fxAgeLabel}`
+                : fxState.isRefreshing
+                  ? "FX Syncing"
+                  : "Sync-Free Calc"}
+          </button>
         </div>
         {(entryStr || slStr || tpStr) && (
           <button
@@ -322,12 +520,41 @@ export function CalculatorScreen() {
       {/* Instrument Picker + Spec summary */}
       <section className="space-y-1">
         <InstrumentPicker selected={selectedInstrument} onSelect={handleSelectInstrument} />
-        <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
-          <span>
+        <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
+          <span className="truncate">
             CS {selectedInstrument.contractSize.toLocaleString()} · Pip {selectedInstrument.pipSize}{" "}
             · Step {selectedInstrument.volumeStep}
           </span>
-          <span className="uppercase">{selectedInstrument.quoteCcy} quote</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {isUsdParity && (
+              <span
+                data-testid="usdt-parity-note"
+                className="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground"
+              >
+                USDT ≈ USD 1:1
+              </span>
+            )}
+            {needsFxConversion ? (
+              <button
+                type="button"
+                data-testid="toggle-fx-override"
+                onClick={() => setFxPanelOpen((open) => !open)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] transition-colors",
+                  hasActiveManualFx
+                    ? "bg-amber-500/15 text-amber-300"
+                    : "bg-muted/70 text-foreground hover:bg-muted"
+                )}
+              >
+                <SlidersHorizontalIcon className="size-2.5" />
+                {quoteFxCcy}/{accountFxCcy}{" "}
+                {activeConversionRate !== null ? formatConversionRate(activeConversionRate) : "—"}
+                {hasActiveManualFx ? " · Manual" : ""}
+              </button>
+            ) : (
+              <span className="uppercase">{selectedInstrument.quoteCcy} quote</span>
+            )}
+          </div>
         </div>
       </section>
 
@@ -424,23 +651,45 @@ export function CalculatorScreen() {
       {/* Mandatory Price Levels */}
       <section className="space-y-2">
         <div className="space-y-1">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="entry-input" className="text-[11px] text-muted-foreground">
-              Entry Price *
-            </Label>
-            {previewDirection && (
-              <span
-                data-testid="direction-badge"
-                className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wider",
-                  previewDirection === "LONG"
-                    ? "bg-emerald-500/15 text-emerald-400"
-                    : "bg-rose-500/15 text-rose-400"
-                )}
-              >
-                {previewDirection}
-              </span>
-            )}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="entry-input" className="text-[11px] text-muted-foreground">
+                Entry Price *
+              </Label>
+              {previewDirection && (
+                <span
+                  data-testid="direction-badge"
+                  className={cn(
+                    "rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wider",
+                    previewDirection === "LONG"
+                      ? "bg-emerald-500/15 text-emerald-400"
+                      : "bg-rose-500/15 text-rose-400"
+                  )}
+                >
+                  {previewDirection}
+                </span>
+              )}
+              {liveTick && liveTick.symbol === selectedInstrument.symbol && (
+                <span
+                  data-testid="live-ws-tick"
+                  className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300"
+                >
+                  <WifiIcon className="size-2.5" />
+                  {formatQuotePrice(liveTick.price, selectedInstrument.digits)}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              data-testid="pull-live-price-button"
+              disabled={isPullingPrice}
+              onClick={() => void handlePullLivePrice()}
+              className="inline-flex h-6 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              <RefreshCwIcon className={cn("size-3", isPullingPrice && "animate-spin")} />
+              {isPullingPrice ? "Pulling..." : "Pull live price"}
+            </button>
           </div>
           <Input
             ref={entryInputRef}
@@ -449,7 +698,10 @@ export function CalculatorScreen() {
             inputMode="decimal"
             enterKeyHint="next"
             value={entryStr}
-            onChange={(e) => updateLevels(e.target.value, slStr, tpStr)}
+            onChange={(e) => {
+              setPriceStatus(null);
+              updateLevels(e.target.value, slStr, tpStr);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -459,6 +711,19 @@ export function CalculatorScreen() {
             placeholder={selectedInstrument.assetClass === "forex" ? "1.1000" : "Entry price"}
             className="h-11 font-mono text-base tabular-nums"
           />
+          {priceStatus && (
+            <div
+              data-testid="price-status-message"
+              className={cn(
+                "flex items-center justify-between gap-2 rounded-md px-2 py-1 text-[11px]",
+                priceStatus.kind === "error"
+                  ? "border border-amber-500/40 bg-amber-500/10 text-amber-200"
+                  : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+              )}
+            >
+              <span>{priceStatus.message}</span>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -700,31 +965,140 @@ export function CalculatorScreen() {
             <span>{calcResult.error.message}</span>
           </div>
 
-          {calcResult.error.code === "FX_UNAVAILABLE" && calcResult.error.missingPair && (
-            <div className="flex items-center gap-2 pt-0.5">
-              <Label
-                htmlFor="manual-fx-input"
-                className="shrink-0 font-mono text-[11px] text-red-200"
-              >
-                {calcResult.error.missingPair}:
-              </Label>
-              <Input
-                id="manual-fx-input"
-                data-testid="manual-fx-input"
-                inputMode="decimal"
-                value={manualFxRates[calcResult.error.missingPair] ?? ""}
-                onChange={(e) => {
-                  const pair = calcResult.error.missingPair!;
-                  const val = e.target.value;
-                  setManualFxRates((prev) => ({ ...prev, [pair]: val }));
-                }}
-                placeholder="Enter rate (e.g. 0.9 or 0.00667)"
-                className="h-8 bg-background/70 font-mono text-xs text-foreground"
-              />
-            </div>
-          )}
+          {calcResult.error.code === "FX_UNAVAILABLE" &&
+            calcResult.error.missingPair &&
+            (() => {
+              const missingPair = calcResult.error.missingPair;
+              const targetPair = displayManualPair ?? missingPair;
+              const altPair = targetPair === activeFxPair ? inverseFxPair : activeFxPair;
+              return (
+                <div className="flex items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    data-testid="flip-fx-pair-button"
+                    onClick={handleFlipManualPair}
+                    title="Swap currency pair direction (e.g. JPY/USD ↔ USD/JPY)"
+                    className="shrink-0 rounded border border-red-400/40 bg-background/40 px-1.5 py-1 font-mono text-[11px] text-red-100 hover:bg-background/70"
+                  >
+                    {targetPair} ⇄
+                  </button>
+                  <Input
+                    id="manual-fx-input"
+                    data-testid="manual-fx-input"
+                    inputMode="decimal"
+                    value={
+                      manualFxDrafts[targetPair] ??
+                      (fxState.manualOverrides[targetPair] !== undefined
+                        ? String(fxState.manualOverrides[targetPair])
+                        : "")
+                    }
+                    onChange={(e) => handleManualFxChange(targetPair, e.target.value, altPair)}
+                    placeholder={
+                      targetPair.startsWith("JPY/")
+                        ? "e.g. 0.00666"
+                        : targetPair.endsWith("/JPY")
+                          ? "e.g. 150"
+                          : "Enter rate (e.g. 0.9)"
+                    }
+                    className="h-8 bg-background/70 font-mono text-xs text-foreground"
+                  />
+                </div>
+              );
+            })()}
         </div>
       )}
+
+      {/* FX Freshness / Provider Degradation Notice & Manual FX Override Drawer */}
+      {(fxPanelOpen || (needsFxConversion && fxState.error)) &&
+        !(calcResult?.ok === false && calcResult.error.code === "FX_UNAVAILABLE") && (
+          <div
+            data-testid="fx-panel"
+            className="space-y-2 rounded-lg border border-border bg-card/80 px-3 py-2 text-xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="font-medium text-foreground">FX Conversion</span>{" "}
+                <span className="text-[11px] text-muted-foreground">
+                  {fxState.source
+                    ? `(${fxState.source}${fxAgeLabel ? ` · ${fxAgeLabel}` : ""})`
+                    : "(no cached snapshot yet)"}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="refresh-fx-button"
+                disabled={fxState.isRefreshing}
+                onClick={() => void fxStore.refreshFromServer()}
+                className="inline-flex h-6 items-center gap-1 rounded border border-border px-2 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+              >
+                <RefreshCwIcon className={cn("size-3", fxState.isRefreshing && "animate-spin")} />
+                Refresh
+              </button>
+            </div>
+
+            {fxState.error && (
+              <div
+                data-testid="fx-provider-warning"
+                className="flex items-start gap-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-200"
+              >
+                <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+                <span>{fxState.error}</span>
+              </div>
+            )}
+
+            {activeFxPair && displayManualPair && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="flip-fx-pair-button"
+                  onClick={handleFlipManualPair}
+                  title="Swap currency pair direction (e.g. JPY/USD ↔ USD/JPY)"
+                  className="shrink-0 rounded border border-border bg-background/50 px-1.5 py-1 font-mono text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  {displayManualPair} ⇄
+                </button>
+                <Input
+                  id="manual-fx-override-input"
+                  data-testid="manual-fx-input"
+                  inputMode="decimal"
+                  value={
+                    manualFxDrafts[displayManualPair] ??
+                    (fxState.manualOverrides[displayManualPair] !== undefined
+                      ? String(fxState.manualOverrides[displayManualPair])
+                      : "")
+                  }
+                  onChange={(e) =>
+                    handleManualFxChange(
+                      displayManualPair,
+                      e.target.value,
+                      displayManualPair === activeFxPair ? inverseFxPair : activeFxPair
+                    )
+                  }
+                  placeholder={
+                    activeConversionRate !== null
+                      ? formatConversionRate(
+                          invertManualPair ? 1 / activeConversionRate : activeConversionRate
+                        )
+                      : displayManualPair.endsWith("/JPY")
+                        ? "e.g. 150"
+                        : "e.g. 0.00666"
+                  }
+                  className="h-8 bg-background/70 font-mono text-xs text-foreground"
+                />
+                {hasActiveManualFx && (
+                  <button
+                    type="button"
+                    data-testid="clear-manual-fx-button"
+                    onClick={() => handleClearManualFx(activeFxPair, inverseFxPair)}
+                    className="h-8 shrink-0 rounded border border-border px-2 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    Auto
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Warnings */}
       {calcResult?.ok === true && calcResult.data.warnings.length > 0 && (
