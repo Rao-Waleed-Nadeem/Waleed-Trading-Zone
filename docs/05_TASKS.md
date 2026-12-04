@@ -27,7 +27,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   `GET /instruments`, `GET /instruments/catalog` (etag), Dexie store hydrated from bundled seed JSON first (offline-first), then refreshed in background. Fuse.js instant search.
   AC: typing "xau" returns XAUUSD in < 5 ms from local cache with network off.
 
-- [ ] **T07 — Calculator UI (core screen)** (needs: T05, T06)
+- [x] **T07 — Calculator UI (core screen)** (needs: T05, T06)
   Build the calculator page per UX requirements: instrument picker, Entry/SL/TP, risk chips, % / $ toggle, big lot output, stats, warnings, copy button. Temporary manual account fields (balance, currency, leverage) stored in Dexie.
   AC: recalculates on each keystroke with no network; works at 390 px wide; Playwright smoke test fills inputs and asserts lot size for golden case 1.
 
