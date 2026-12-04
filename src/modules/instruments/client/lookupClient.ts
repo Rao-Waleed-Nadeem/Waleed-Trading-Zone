@@ -1,4 +1,4 @@
-import { type InstrumentLookupResponse, instrumentLookupResponseSchema } from "../schemas";
+import type { InstrumentLookupResponse } from "../schemas";
 
 export type LookupOnlineClientResult =
   | {
@@ -71,6 +71,7 @@ export async function searchInstrumentsOnline(
       };
     }
 
+    const { instrumentLookupResponseSchema } = await import("../schemas");
     const parsed = instrumentLookupResponseSchema.safeParse(payload.data);
     if (!parsed.success) {
       return {

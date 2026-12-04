@@ -1,4 +1,4 @@
-import { type PriceQuote, pricesResponseSchema } from "../schemas";
+import type { PriceQuote } from "../schemas";
 
 export type PullLivePriceResult =
   | {
@@ -66,6 +66,7 @@ export async function pullLivePrice(
       };
     }
 
+    const { pricesResponseSchema } = await import("../schemas");
     const parsed = pricesResponseSchema.safeParse(payload.data);
     if (!parsed.success) {
       return {

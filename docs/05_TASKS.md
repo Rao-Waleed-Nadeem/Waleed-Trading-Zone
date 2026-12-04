@@ -47,7 +47,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Broker profiles + per-profile overrides + "verify specs" screen (list instruments with edit-in-place for contract size/pip/lot step, mark verified). Prefill profile "VebsonFX".
   AC: switching profile changes lot calculation for the same instrument; unverified instruments show badge.
 
-- [ ] **T12 — PWA & performance pass** (needs: T07)
+- [x] **T12 — PWA & performance pass** (needs: T07)
   Installable PWA, offline calc, Lighthouse mobile perf ≥ 95, remove heavy deps, preload critical fonts, verify input-to-paint < 16 ms with Performance profile.
   AC: add-to-home-screen works; airplane-mode calc works; report Lighthouse scores in PROGRESS.
 

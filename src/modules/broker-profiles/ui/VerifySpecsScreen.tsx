@@ -26,7 +26,7 @@ import {
   selectActiveBrokerProfile,
 } from "@/modules/broker-profiles/client";
 import type { EffectiveCatalogInstrument } from "@/modules/broker-profiles/types";
-import { catalogStore } from "@/modules/instruments";
+import { catalogStore } from "@/modules/instruments/client/catalogStore";
 import { parseDecimalInput } from "@/modules/risk-calculator/ui/parseNumber";
 
 type SpecFilterMode = "all" | "unverified" | "verified" | "overridden";

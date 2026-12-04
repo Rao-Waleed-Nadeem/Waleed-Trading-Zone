@@ -131,3 +131,23 @@ Format:
   - Effective spec resolution tracks `verified` independently per active broker profile so unverified instruments consistently display `"verify spec"` when creating or switching to a new profile.
   - Server override persistence resolves both UUIDs and local/seed identifiers (such as `seed:XAUUSD` or `XAUUSD`) and provisions missing bundled seed instruments into `instruments` on demand.
 - **Known issues / owner actions needed**: None for T11. Next task: `T12 — PWA & performance pass`.
+
+## 2026-12-04 — T12 (PWA & performance pass)
+- **Summary**: Added installable PWA manifest, dark WTZ PNG/SVG app icons, a network-first/cache-first Service Worker (`public/sw.js`) with first-visit static chunk precaching (`PwaRegistrar`) for airplane-mode cold reloads, explicit font `swap`/`preload`, `optimizePackageImports`, build-time dev dependency cleanup, and major client-bundle splitting cutting `/calculator` First Load JS from `323 kB` down to `179 kB`.
+- **Lighthouse Mobile Scores (`/calculator`, production `next start`)**:
+  - **Performance**: `95` (`FCP 0.8 s`, `LCP 0.8 s`, `Speed Index 1.0 s`, `TBT 250 ms`, `TTI 3.8 s`, `CLS 0`, `unused-javascript: 0`)
+  - **Accessibility**: `100`
+  - **Best Practices**: `100`
+  - **SEO**: `100`
+- **Files created/modified**:
+  - PWA shell & assets: `src/app/manifest.ts`, `public/sw.js`, `public/icons/icon.svg`, `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/icons/icon-maskable-512.png`, `public/icons/apple-touch-icon.png`, `src/components/pwa/PwaRegistrar.tsx`, `src/app/layout.tsx`, `next.config.ts`, `package.json`, `pnpm-lock.yaml`
+  - Performance & code splitting: `src/core/storage/localDbAsync.ts`, `src/modules/instruments/search.ts`, `src/modules/instruments/client/catalogStore.ts`, `src/modules/instruments/client/lookupClient.ts`, `src/modules/prices/client/fxStore.ts`, `src/modules/prices/client/livePrice.ts`, `src/modules/accounts/client/accountsStore.ts`, `src/modules/broker-profiles/client/brokerProfilesStore.ts`, `src/modules/broker-profiles/ui/VerifySpecsScreen.tsx`, `src/modules/risk-calculator/ui/calculatorStorage.ts`, `src/modules/risk-calculator/ui/CalculatorScreen.tsx`, `src/modules/risk-calculator/ui/InstrumentPicker.tsx`, `src/modules/risk-calculator/ui/InstrumentPickerDialog.tsx`
+  - Tests: `tests/e2e/pwa.spec.ts`
+- **Verification**:
+  - `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build`: all passed.
+  - `pnpm test`: 42 test files, 141 unit tests passed (`0.025 ms` local search, `122.65 ms` 100k risk calc benchmark).
+  - `pnpm test:e2e`: all 9 Playwright mobile E2E tests passed (confirming valid PWA manifest + PNG icons, active `/sw.js`, `< 16 ms` keystroke DOM commit latency, and full offline/airplane-mode cold reload calculation).
+- **Decisions / notes**:
+  - Moved `shadcn` and `tw-animate-css` out of runtime `dependencies` into `devDependencies` (keeping `pnpm-lock.yaml` in sync) and split Dexie (`localDbAsync.ts`), Zod schemas (`await import("../schemas")` on remote sync/lookup/price pull only), Fuse.js indexing (lazy fallback after exact/prefix/substring search), and dialog modals (`InstrumentPickerDialog`, `AccountWizardDialog`, `InstrumentSpecDialog`) off the initial hydration critical path.
+  - Kept `/api/*` and `/api/auth/*` completely bypassed by the Service Worker so live quotes, OAuth login, and cloud sync never serve stale cached responses.
+- **Known issues / owner actions needed**: None for T12. Next task: `T13 — Hardening`.

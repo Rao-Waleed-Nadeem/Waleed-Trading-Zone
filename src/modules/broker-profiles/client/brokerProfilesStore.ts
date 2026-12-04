@@ -1,5 +1,5 @@
-import { getLocalDb, type WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
-import { brokerProfilesListResponseSchema } from "../schemas";
+import type { WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
+import { getLocalDbAsync } from "@/core/storage/localDbAsync";
 import {
   type BrokerProfile,
   DEFAULT_BROKER_PROFILE_ID,
@@ -128,8 +128,10 @@ export class BrokerProfilesClientStore {
     }
   }
 
-  private resolveDb(dbArg?: WaleedTradingZoneLocalDb | null): WaleedTradingZoneLocalDb | null {
-    return dbArg === undefined ? getLocalDb() : dbArg;
+  private resolveDb(
+    dbArg?: WaleedTradingZoneLocalDb | null
+  ): Promise<WaleedTradingZoneLocalDb | null> {
+    return dbArg === undefined ? getLocalDbAsync() : Promise.resolve(dbArg);
   }
 
   async hydrateFromLocalDb(options?: {
@@ -142,14 +144,14 @@ export class BrokerProfilesClientStore {
       return this.hydratePromise;
     }
 
-    const db = this.resolveDb(options?.db);
-    if (!db) {
-      const next: BrokerProfilesStoreState = { ...this.state, hydratedFromDb: true };
-      this.emit(next);
-      return next;
-    }
-
     const work = (async (): Promise<BrokerProfilesStoreState> => {
+      const db = await this.resolveDb(options?.db);
+      if (!db) {
+        const next: BrokerProfilesStoreState = { ...this.state, hydratedFromDb: true };
+        this.emit(next);
+        return next;
+      }
+
       try {
         let profiles = await db.brokerProfiles.toArray();
         if (profiles.length === 0) {
@@ -213,7 +215,7 @@ export class BrokerProfilesClientStore {
       activeProfileId: profileId,
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await db.kv.put({
         key: KV_ACTIVE_PROFILE_KEY,
@@ -268,7 +270,7 @@ export class BrokerProfilesClientStore {
       activeProfileId: nextActiveId,
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await db.brokerProfiles.bulkPut(nextProfiles);
       if (input.activate !== false) {
@@ -320,7 +322,7 @@ export class BrokerProfilesClientStore {
       profiles: nextProfiles,
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await db.brokerProfiles.bulkPut(nextProfiles);
     }
@@ -383,7 +385,7 @@ export class BrokerProfilesClientStore {
       overrideMap: buildOverrideMap(nextOverrides),
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await db.instrumentOverrides.put(nextOverride);
     }
@@ -412,7 +414,7 @@ export class BrokerProfilesClientStore {
       overrideMap: buildOverrideMap(nextOverrides),
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await db.instrumentOverrides.delete(existing.id);
     }
@@ -513,6 +515,7 @@ export class BrokerProfilesClientStore {
       }
 
       const json = (await res.json()) as { ok?: boolean; data?: unknown };
+      const { brokerProfilesListResponseSchema } = await import("../schemas");
       const parsed = brokerProfilesListResponseSchema.safeParse(json?.data);
       if (!json?.ok || !parsed.success) {
         this.emit({
@@ -577,7 +580,7 @@ export class BrokerProfilesClientStore {
         ? remappedActive
         : (serverDefaultProfile?.id ?? mergedProfiles[0]?.id ?? DEFAULT_BROKER_PROFILE_ID);
 
-      const db = this.resolveDb(options?.db);
+      const db = await this.resolveDb(options?.db);
       if (db) {
         await db.brokerProfiles.clear();
         await db.brokerProfiles.bulkPut(mergedProfiles);

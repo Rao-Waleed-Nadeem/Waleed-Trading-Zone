@@ -1,5 +1,5 @@
-import { getLocalDb, type WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
-import { fxRatesResponseSchema } from "../schemas";
+import type { WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
+import { getLocalDbAsync } from "@/core/storage/localDbAsync";
 
 export const FX_REFRESH_INTERVAL_MS = 60_000;
 const KV_FX_RATES_KEY = "fx:rates";
@@ -113,13 +113,13 @@ export class FxClientStore {
       return this.hydratePromise;
     }
 
-    const db = dbOverride === undefined ? getLocalDb() : dbOverride;
-    if (!db) {
-      this.emit({ hydratedFromDb: true });
-      return this.state;
-    }
-
     const work = (async (): Promise<FxStoreState> => {
+      const db = dbOverride === undefined ? await getLocalDbAsync() : dbOverride;
+      if (!db) {
+        this.emit({ hydratedFromDb: true });
+        return this.state;
+      }
+
       try {
         const [ratesEntry, overridesEntry] = await Promise.all([
           db.kv.get(KV_FX_RATES_KEY),
@@ -171,7 +171,7 @@ export class FxClientStore {
       return { ok: false, error: "Fetch API unavailable" };
     }
 
-    const db = options?.db === undefined ? getLocalDb() : options.db;
+    const db = options?.db === undefined ? await getLocalDbAsync() : options.db;
     const seq = ++this.refreshSequence;
     this.emit({ isRefreshing: true });
 
@@ -209,8 +209,8 @@ export class FxClientStore {
         throw new Error("Unexpected response from FX rates API");
       }
 
-      const parsed = fxRatesResponseSchema.safeParse(payload.data);
-      if (!parsed.success) {
+      const parsed = parseStoredRates(payload.data);
+      if (!parsed) {
         throw new Error("Invalid FX rates payload received");
       }
 
@@ -220,13 +220,13 @@ export class FxClientStore {
 
       const nextRates: Record<string, number> = {
         USD: 1,
-        ...parsed.data.rates,
+        ...parsed.rates,
       };
 
       this.emit({
         rates: nextRates,
-        asOf: parsed.data.asOf,
-        source: parsed.data.source,
+        asOf: parsed.asOf,
+        source: parsed.source,
         isRefreshing: false,
         error: null,
       });
@@ -235,8 +235,8 @@ export class FxClientStore {
         const stored: StoredFxRatesRecord = {
           base: "USD",
           rates: nextRates,
-          asOf: parsed.data.asOf,
-          source: parsed.data.source,
+          asOf: parsed.asOf,
+          source: parsed.source,
         };
         await db.kv
           .put({
@@ -288,7 +288,7 @@ export class FxClientStore {
 
     this.emit({ manualOverrides: nextOverrides });
 
-    const db = dbOverride === undefined ? getLocalDb() : dbOverride;
+    const db = dbOverride === undefined ? await getLocalDbAsync() : dbOverride;
     if (db) {
       await db.kv
         .put({
@@ -304,7 +304,7 @@ export class FxClientStore {
     this.overridesDirty = true;
     this.emit({ manualOverrides: {} });
 
-    const db = dbOverride === undefined ? getLocalDb() : dbOverride;
+    const db = dbOverride === undefined ? await getLocalDbAsync() : dbOverride;
     if (db) {
       await db.kv
         .put({

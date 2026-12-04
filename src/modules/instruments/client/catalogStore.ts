@@ -1,4 +1,5 @@
-import { getLocalDb, type WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
+import type { WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
+import { getLocalDbAsync } from "@/core/storage/localDbAsync";
 import type { CreateInstrumentBody } from "../schemas";
 import { InstrumentSearchIndex, type SearchOptions } from "../search";
 import { BUNDLED_SEED_INSTRUMENTS } from "../seed";
@@ -35,12 +36,6 @@ class CatalogStore {
     etag: this.etag,
   };
   private readonly listeners = new Set<CatalogListener>();
-
-  constructor() {
-    // Pre-warm Fuse.js JIT once at module init so the first keystroke is sub-millisecond.
-    this.index.search("eur");
-    this.index.search("gold");
-  }
 
   search(query?: string, options?: SearchOptions): CatalogInstrument[] {
     return this.index.search(query, options);
@@ -101,7 +96,7 @@ class CatalogStore {
   }
 
   async hydrateFromLocalDb(dbArg?: WaleedTradingZoneLocalDb | null): Promise<CatalogSnapshot> {
-    const db = dbArg === undefined ? getLocalDb() : dbArg;
+    const db = dbArg === undefined ? await getLocalDbAsync() : dbArg;
     if (!db) {
       return this.snapshot;
     }
@@ -114,13 +109,20 @@ class CatalogStore {
       ]);
 
       if (storedInstruments.length === 0) {
-        const seedItems = [...BUNDLED_SEED_INSTRUMENTS];
-        await db.instruments.bulkPut(seedItems);
-        this.setInstruments(seedItems, {
-          hydratedFromDb: true,
-          etag: etagMeta?.value ?? null,
-          lastSyncedAt: syncedAtMeta?.value ?? null,
-        });
+        await db.instruments.bulkPut([...BUNDLED_SEED_INSTRUMENTS]);
+        this.hydratedFromDb = true;
+        this.etag = etagMeta?.value ?? null;
+        this.lastSyncedAt = syncedAtMeta?.value ?? null;
+        this.snapshot = {
+          instruments: this.index.all,
+          bySymbol: this.bySymbol,
+          hydratedFromDb: this.hydratedFromDb,
+          lastSyncedAt: this.lastSyncedAt,
+          etag: this.etag,
+        };
+        for (const listener of this.listeners) {
+          listener();
+        }
       } else {
         // Merge bundled seed first so new seed defaults appear even if already cached,
         // while letting stored Dexie items override seed entries.
@@ -158,7 +160,7 @@ class CatalogStore {
     }
     this.setInstruments(Array.from(merged.values()));
 
-    const db = dbArg === undefined ? getLocalDb() : dbArg;
+    const db = dbArg === undefined ? await getLocalDbAsync() : dbArg;
     if (db) {
       try {
         await db.instruments.bulkPut(normalized);
@@ -178,7 +180,7 @@ class CatalogStore {
       return { status: "offline_or_error" };
     }
 
-    const db = options?.db === undefined ? getLocalDb() : options.db;
+    const db = options?.db === undefined ? await getLocalDbAsync() : options.db;
     const endpoint = options?.endpoint ?? "/api/v1/instruments/catalog";
 
     try {

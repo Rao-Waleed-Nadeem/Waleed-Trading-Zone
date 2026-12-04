@@ -1,4 +1,5 @@
-import { getLocalDb, type WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
+import type { WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
+import { getLocalDbAsync } from "@/core/storage/localDbAsync";
 import type { RiskMode } from "@/modules/risk-calculator/engine";
 
 const KEY_ACCOUNT = "calculator:account";
@@ -29,14 +30,16 @@ export const DEFAULT_CALCULATOR_ACCOUNT: SavedCalculatorAccount = {
 
 export const DEFAULT_SYMBOL = "EURUSD";
 
-function resolveDb(dbArg?: WaleedTradingZoneLocalDb | null): WaleedTradingZoneLocalDb | null {
-  return dbArg === undefined ? getLocalDb() : dbArg;
+function resolveDb(
+  dbArg?: WaleedTradingZoneLocalDb | null
+): Promise<WaleedTradingZoneLocalDb | null> {
+  return dbArg === undefined ? getLocalDbAsync() : Promise.resolve(dbArg);
 }
 
 export async function loadCalculatorAccount(
   dbArg?: WaleedTradingZoneLocalDb | null
 ): Promise<SavedCalculatorAccount | null> {
-  const db = resolveDb(dbArg);
+  const db = await resolveDb(dbArg);
   if (!db) return null;
 
   try {
@@ -70,7 +73,7 @@ export async function saveCalculatorAccount(
   account: SavedCalculatorAccount,
   dbArg?: WaleedTradingZoneLocalDb | null
 ): Promise<void> {
-  const db = resolveDb(dbArg);
+  const db = await resolveDb(dbArg);
   if (!db) return;
 
   try {
@@ -87,7 +90,7 @@ export async function saveCalculatorAccount(
 export async function loadLastSymbol(
   dbArg?: WaleedTradingZoneLocalDb | null
 ): Promise<string | null> {
-  const db = resolveDb(dbArg);
+  const db = await resolveDb(dbArg);
   if (!db) return null;
 
   try {
@@ -104,7 +107,7 @@ export async function saveLastSymbol(
   symbol: string,
   dbArg?: WaleedTradingZoneLocalDb | null
 ): Promise<void> {
-  const db = resolveDb(dbArg);
+  const db = await resolveDb(dbArg);
   if (!db) return;
 
   try {
@@ -122,7 +125,7 @@ export async function loadInstrumentLevels(
   symbol: string,
   dbArg?: WaleedTradingZoneLocalDb | null
 ): Promise<SavedInstrumentLevels | null> {
-  const db = resolveDb(dbArg);
+  const db = await resolveDb(dbArg);
   if (!db) return null;
 
   try {
@@ -150,7 +153,7 @@ export async function saveInstrumentLevels(
   levels: SavedInstrumentLevels,
   dbArg?: WaleedTradingZoneLocalDb | null
 ): Promise<void> {
-  const db = resolveDb(dbArg);
+  const db = await resolveDb(dbArg);
   if (!db) return;
 
   try {

@@ -1,6 +1,6 @@
-import { getLocalDb, type WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
+import type { WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
+import { getLocalDbAsync } from "@/core/storage/localDbAsync";
 import type { RiskMode } from "@/modules/risk-calculator/engine";
-import { syncResponseSchema } from "../schemas";
 import type { BalanceEvent, BalanceEventReason, TradingAccount } from "../types";
 
 const KV_ACTIVE_ACCOUNT_KEY = "accounts:activeId";
@@ -106,8 +106,10 @@ export class AccountsClientStore {
     }
   }
 
-  private resolveDb(dbOverride?: WaleedTradingZoneLocalDb | null): WaleedTradingZoneLocalDb | null {
-    return dbOverride === undefined ? getLocalDb() : dbOverride;
+  private resolveDb(
+    dbOverride?: WaleedTradingZoneLocalDb | null
+  ): Promise<WaleedTradingZoneLocalDb | null> {
+    return dbOverride === undefined ? getLocalDbAsync() : Promise.resolve(dbOverride);
   }
 
   async hydrateFromLocalDb(
@@ -117,13 +119,13 @@ export class AccountsClientStore {
       return this.hydratePromise;
     }
 
-    const db = this.resolveDb(dbOverride);
-    if (!db) {
-      this.emit({ hydratedFromDb: true });
-      return this.state;
-    }
-
     const work = (async (): Promise<AccountsStoreState> => {
+      const db = await this.resolveDb(dbOverride);
+      if (!db) {
+        this.emit({ hydratedFromDb: true });
+        return this.state;
+      }
+
       try {
         const [dbAccounts, dbEvents, activeEntry, syncEntry] = await Promise.all([
           db.accounts.toArray(),
@@ -242,7 +244,7 @@ export class AccountsClientStore {
       activeAccountId: id,
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await Promise.all([
         db.accounts.bulkPut(updatedList),
@@ -320,7 +322,7 @@ export class AccountsClientStore {
       balanceEvents: updatedEvents,
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await Promise.all([
         db.accounts.put(updatedAccount),
@@ -385,7 +387,7 @@ export class AccountsClientStore {
       balanceEvents: sortEvents([balanceEvent, ...this.state.balanceEvents]),
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await Promise.all([
         db.accounts.put(updatedAccount),
@@ -448,7 +450,7 @@ export class AccountsClientStore {
       balanceEvents: sortEvents([balanceEvent, ...this.state.balanceEvents]),
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await Promise.all([
         db.accounts.put(updatedAccount),
@@ -495,7 +497,7 @@ export class AccountsClientStore {
       activeAccountId: accountId,
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await Promise.all([
         db.accounts.bulkPut(updatedList),
@@ -551,7 +553,7 @@ export class AccountsClientStore {
       activeAccountId: nextActiveId,
     });
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     if (db) {
       await Promise.all([
         db.accounts.put(archivedItem),
@@ -587,7 +589,7 @@ export class AccountsClientStore {
       return { synced: false, error: "Fetch unavailable" };
     }
 
-    const db = this.resolveDb(options?.db);
+    const db = await this.resolveDb(options?.db);
     this.emit({ isSyncing: true, syncError: null });
 
     try {
@@ -611,6 +613,7 @@ export class AccountsClientStore {
         throw new Error(`Sync failed with HTTP ${response.status}`);
       }
 
+      const { syncResponseSchema } = await import("../schemas");
       const parsed = syncResponseSchema.safeParse((payload as { data: unknown }).data);
       if (!parsed.success) {
         throw new Error("Invalid sync response from server");

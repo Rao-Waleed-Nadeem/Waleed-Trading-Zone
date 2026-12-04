@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -26,7 +27,6 @@ import {
   selectActiveAccount,
 } from "@/modules/accounts/client";
 import type { TradingAccount } from "@/modules/accounts/types";
-import { AccountWizardDialog } from "@/modules/accounts/ui/AccountWizardDialog";
 import {
   brokerProfilesStore,
   makeOverrideKey,
@@ -34,12 +34,18 @@ import {
   selectActiveBrokerProfile,
 } from "@/modules/broker-profiles/client";
 import type { EffectiveCatalogInstrument } from "@/modules/broker-profiles/types";
-import {
-  catalogStore,
-  type CatalogInstrument,
-  type CreateInstrumentBody,
-} from "@/modules/instruments";
-import { InstrumentSpecDialog } from "@/modules/instruments/ui/InstrumentSpecDialog";
+import { catalogStore } from "@/modules/instruments/client/catalogStore";
+import type { CreateInstrumentBody } from "@/modules/instruments/schemas";
+import type { CatalogInstrument } from "@/modules/instruments/types";
+
+const AccountWizardDialog = dynamic(
+  () => import("@/modules/accounts/ui/AccountWizardDialog").then((m) => m.AccountWizardDialog),
+  { ssr: false }
+);
+const InstrumentSpecDialog = dynamic(
+  () => import("@/modules/instruments/ui/InstrumentSpecDialog").then((m) => m.InstrumentSpecDialog),
+  { ssr: false }
+);
 import {
   computeRateAgeMs,
   formatConversionRate,
@@ -261,17 +267,27 @@ export function CalculatorScreen() {
       }
     }
 
-    void hydrate();
-    setNowMs(Date.now());
-    const stopFxRefresh = fxStore.startBackgroundRefresh();
+    let stopFxRefresh: (() => void) | null = null;
+    const bootTimer = window.setTimeout(() => {
+      if (!active) return;
+      void hydrate();
+      stopFxRefresh = fxStore.startBackgroundRefresh();
+    }, 0);
     const clockTimer = window.setInterval(() => setNowMs(Date.now()), 5_000);
 
     return () => {
       active = false;
-      stopFxRefresh();
+      window.clearTimeout(bootTimer);
+      stopFxRefresh?.();
       window.clearInterval(clockTimer);
     };
   }, []);
+
+  useEffect(() => {
+    if (fxState.asOf) {
+      setNowMs(Date.now());
+    }
+  }, [fxState.asOf]);
 
   // Direct browser Binance WebSocket for crypto pairs; updates preview tick without overwriting Entry input.
   useEffect(() => {
@@ -1505,34 +1521,38 @@ export function CalculatorScreen() {
         </div>
       </section>
 
-      <AccountWizardDialog
-        open={wizardOpen}
-        onOpenChange={setWizardOpen}
-        onCreated={(acc) => applyAccountToInputs(acc)}
-      />
-      <InstrumentSpecDialog
-        draft={specDraft}
-        syncToServer={cloudSyncedUser}
-        onClose={() => setSpecDraft(null)}
-        onSaved={(saved) => {
-          void brokerProfilesStore.upsertOverride(
-            activeProfile.id,
-            { ...(saved.id ? { id: saved.id } : {}), symbol: saved.symbol },
-            {
-              contractSize: saved.contractSize,
-              pipSize: saved.pipSize,
-              digits: saved.digits,
-              volumeMin: saved.volumeMin,
-              volumeStep: saved.volumeStep,
-              volumeMax: saved.volumeMax,
-              leverageCap: saved.leverageCap ?? null,
-              verified: saved.verified,
-            },
-            { syncToServer: cloudSyncedUser }
-          );
-          handleSelectInstrument(saved);
-        }}
-      />
+      {wizardOpen && (
+        <AccountWizardDialog
+          open={wizardOpen}
+          onOpenChange={setWizardOpen}
+          onCreated={(acc) => applyAccountToInputs(acc)}
+        />
+      )}
+      {specDraft !== null && (
+        <InstrumentSpecDialog
+          draft={specDraft}
+          syncToServer={cloudSyncedUser}
+          onClose={() => setSpecDraft(null)}
+          onSaved={(saved) => {
+            void brokerProfilesStore.upsertOverride(
+              activeProfile.id,
+              { ...(saved.id ? { id: saved.id } : {}), symbol: saved.symbol },
+              {
+                contractSize: saved.contractSize,
+                pipSize: saved.pipSize,
+                digits: saved.digits,
+                volumeMin: saved.volumeMin,
+                volumeStep: saved.volumeStep,
+                volumeMax: saved.volumeMax,
+                leverageCap: saved.leverageCap ?? null,
+                verified: saved.verified,
+              },
+              { syncToServer: cloudSyncedUser }
+            );
+            handleSelectInstrument(saved);
+          }}
+        />
+      )}
     </main>
   );
 }
