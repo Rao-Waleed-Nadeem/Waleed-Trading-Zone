@@ -51,7 +51,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Installable PWA, offline calc, Lighthouse mobile perf ≥ 95, remove heavy deps, preload critical fonts, verify input-to-paint < 16 ms with Performance profile.
   AC: add-to-home-screen works; airplane-mode calc works; report Lighthouse scores in PROGRESS.
 
-- [ ] **T13 — Hardening** (needs: T10)
+- [x] **T13 — Hardening** (needs: T10)
   Rate limiting, CSP/security headers, error boundary, Sentry-free logging (console + Vercel logs), `.env.example` complete, README deploy docs, dependency audit.
   AC: no high-severity audit findings; all endpoints validated; docs updated.
 

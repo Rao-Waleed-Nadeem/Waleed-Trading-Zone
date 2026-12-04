@@ -151,3 +151,19 @@ Format:
   - Moved `shadcn` and `tw-animate-css` out of runtime `dependencies` into `devDependencies` (keeping `pnpm-lock.yaml` in sync) and split Dexie (`localDbAsync.ts`), Zod schemas (`await import("../schemas")` on remote sync/lookup/price pull only), Fuse.js indexing (lazy fallback after exact/prefix/substring search), and dialog modals (`InstrumentPickerDialog`, `AccountWizardDialog`, `InstrumentSpecDialog`) off the initial hydration critical path.
   - Kept `/api/*` and `/api/auth/*` completely bypassed by the Service Worker so live quotes, OAuth login, and cloud sync never serve stale cached responses.
 - **Known issues / owner actions needed**: None for T12. Next task: `T13 — Hardening`.
+
+## 2026-12-04 — T13 (Hardening)
+- **Summary**: Hardened security headers & CSP, per-route rate limiting across all `/api/v1/*` handlers, request body size cap, Sentry-free structured JSON console logging with automatic credential/token redaction, App Router error boundaries, dependency security audit resolution (`postcss >=8.5.23`), `.env.example`, and deployment documentation in `README.md`.
+- **Files created/modified**:
+  - Security headers & audit override: `next.config.ts`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`
+  - Rate limiting, payload guard & logging: `src/core/logging/logger.ts`, `src/core/logging/logger.test.ts`, `src/core/http/withHandler.ts`, `src/core/http/withHandler.test.ts`, `src/app/api/v1/health/route.ts`, `src/app/api/v1/openapi.json/route.ts`
+  - Error boundaries & docs: `src/app/error.tsx`, `src/app/global-error.tsx`, `.env.example`, `README.md`
+- **Verification**:
+  - `pnpm audit --audit-level=high`: 0 high/critical vulnerabilities (`pnpm audit --prod`: 0 known vulnerabilities).
+  - `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build`: all passed.
+  - `pnpm test`: 43 test files, 145 unit tests passed.
+  - `pnpm test:e2e`: 9 Playwright mobile E2E tests passed (zero CSP violations across `/calculator`, `/specs`, `/accounts`, and PWA offline mode).
+- **Decisions / notes**:
+  - Added `postcss >=8.5.23` override in `pnpm-workspace.yaml` (pnpm v12 workspace config) to patch transitive PostCSS high/moderate advisories cleanly (`drizzle-kit` dev-only `@esbuild-kit/esm-loader > esbuild` remains as a single dev-time moderate advisory).
+  - Configured CSP `connect-src` for same-origin APIs + direct Binance WebSocket feeds (`wss://stream.binance.com:9443`, `wss://data-stream.binance.vision:9443`) and `form-action` for Auth.js OAuth redirects (`github.com`, `accounts.google.com`).
+- **Known issues / owner actions needed**: None for T13. Next task: `T14 — Journal-ready schema & extension scaffolding`.

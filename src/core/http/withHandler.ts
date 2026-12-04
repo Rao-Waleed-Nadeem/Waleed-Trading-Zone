@@ -1,12 +1,15 @@
 import { type z } from "zod";
+import { logger } from "@/core/logging/logger";
 import { jsonError, jsonOk } from "./envelope";
-import { mapErrorToHttp, RateLimitedError, UnauthenticatedError } from "./errors";
+import { mapErrorToHttp, RateLimitedError, UnauthenticatedError, ValidationError } from "./errors";
 import {
   defaultRateLimiter,
   extractClientIp,
   type InMemoryRateLimiter,
   type RateLimitRule,
 } from "./rateLimit";
+
+const MAX_JSON_BODY_BYTES = 262_144;
 
 const HANDLER_RESULT_SYMBOL = Symbol("HandlerResult");
 
@@ -115,7 +118,14 @@ function parseSearchParams(urlString: string): Record<string, string | string[]>
 }
 
 async function parseJsonBody(req: Request): Promise<unknown> {
+  const contentLength = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BODY_BYTES) {
+    throw new ValidationError("Request payload exceeds maximum allowed size");
+  }
   const raw = await req.text();
+  if (Buffer.byteLength(raw, "utf8") > MAX_JSON_BODY_BYTES) {
+    throw new ValidationError("Request payload exceeds maximum allowed size");
+  }
   if (raw.trim() === "") {
     return {};
   }
@@ -143,7 +153,15 @@ export function withHandler<
   ): Promise<Response> {
     const requestId = resolveRequestId(req);
     const ip = extractClientIp(req);
+    const startedAt = Date.now();
     const rateLimitHeaders: Record<string, string> = {};
+    const urlPath = (() => {
+      try {
+        return new URL(req.url).pathname;
+      } catch {
+        return "/api";
+      }
+    })();
 
     try {
       if (options.rateLimit) {
@@ -196,6 +214,23 @@ export function withHandler<
         auth,
       });
 
+      if (process.env.NODE_ENV === "production") {
+        logger.info({
+          event: "api.request",
+          requestId,
+          method: req.method,
+          path: urlPath,
+          status:
+            result instanceof Response
+              ? result.status
+              : isHandlerResult(result)
+                ? (result.status ?? options.status ?? 200)
+                : (options.status ?? 200),
+          durationMs: Date.now() - startedAt,
+          userId: auth?.userId ?? null,
+        });
+      }
+
       if (result instanceof Response) {
         const headers = new Headers(result.headers);
         if (!headers.has("X-Request-Id")) {
@@ -237,7 +272,27 @@ export function withHandler<
     } catch (error: unknown) {
       const mapped = mapErrorToHttp(error);
       if (mapped.isUnexpected) {
-        console.error(`[API ${requestId}] Unhandled error:`, error);
+        logger.error({
+          event: "api.unhandled_error",
+          requestId,
+          method: req.method,
+          path: urlPath,
+          status: mapped.status,
+          durationMs: Date.now() - startedAt,
+          errorCode: mapped.body.code,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      } else if (process.env.NODE_ENV === "production") {
+        logger.warn({
+          event: "api.client_error",
+          requestId,
+          method: req.method,
+          path: urlPath,
+          status: mapped.status,
+          durationMs: Date.now() - startedAt,
+          errorCode: mapped.body.code,
+        });
       }
 
       const headers = new Headers(rateLimitHeaders);

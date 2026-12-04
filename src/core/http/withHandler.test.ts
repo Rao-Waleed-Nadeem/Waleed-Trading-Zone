@@ -154,4 +154,27 @@ describe("withHandler", () => {
       error: { code: "RATE_LIMITED" },
     });
   });
+
+  it("rejects oversized JSON request payloads cleanly", async () => {
+    const handler = withHandler(
+      {
+        bodySchema: z.object({ payload: z.string() }),
+      },
+      ({ body }) => body
+    );
+
+    const oversized = JSON.stringify({ payload: "x".repeat(270_000) });
+    const res = await handler(
+      new Request("http://localhost/api/v1/test", {
+        method: "POST",
+        body: oversized,
+      })
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION_ERROR" },
+    });
+  });
 });

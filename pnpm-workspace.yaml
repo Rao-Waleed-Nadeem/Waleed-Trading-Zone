@@ -2,3 +2,5 @@ allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
   - prettier@3.10.2
+overrides:
+  postcss: ">=8.5.23"
