@@ -2,6 +2,7 @@ import Dexie, { type DexieOptions, type Table } from "dexie";
 import type { BalanceEvent, TradingAccount } from "@/modules/accounts/types";
 import type { BrokerProfile, InstrumentSpecOverride } from "@/modules/broker-profiles/types";
 import type { CatalogInstrument } from "@/modules/instruments/types";
+import type { TradeRecord } from "@/modules/journal/types";
 
 export interface LocalMetaEntry {
   key: string;
@@ -23,6 +24,7 @@ export class WaleedTradingZoneLocalDb extends Dexie {
   balanceEvents!: Table<BalanceEvent, string>;
   brokerProfiles!: Table<BrokerProfile, string>;
   instrumentOverrides!: Table<InstrumentSpecOverride, string>;
+  trades!: Table<TradeRecord, string>;
 
   constructor(name = "waleed-trading-zone", options?: DexieOptions) {
     super(name, options);
@@ -50,6 +52,18 @@ export class WaleedTradingZoneLocalDb extends Dexie {
       brokerProfiles: "id, isDefault, name, updatedAt",
       instrumentOverrides:
         "id, [brokerProfileId+symbol], brokerProfileId, symbol, verified, updatedAt",
+    });
+
+    this.version(4).stores({
+      instruments: "symbol, id, assetClass, source, updatedAt",
+      meta: "key",
+      kv: "key",
+      accounts: "id, isDefault, archivedAt, updatedAt",
+      balanceEvents: "id, tradingAccountId, createdAt",
+      brokerProfiles: "id, isDefault, name, updatedAt",
+      instrumentOverrides:
+        "id, [brokerProfileId+symbol], brokerProfileId, symbol, verified, updatedAt",
+      trades: "id, tradingAccountId, symbol, status, plannedAt, updatedAt",
     });
   }
 }

@@ -342,7 +342,11 @@ export class AccountsClientStore {
     delta: number,
     reason: BalanceEventReason,
     note?: string,
-    options?: { db?: WaleedTradingZoneLocalDb | null; autoSync?: boolean }
+    options?: {
+      db?: WaleedTradingZoneLocalDb | null;
+      autoSync?: boolean;
+      tradeId?: string | null;
+    }
   ): Promise<{ account: TradingAccount; balanceEvent: BalanceEvent } | null> {
     const existing = this.state.accounts.find((acc) => acc.id === accountId);
     if (!existing) {
@@ -373,7 +377,7 @@ export class AccountsClientStore {
       delta: roundedDelta,
       balanceAfter: nextBalance,
       reason,
-      tradeId: null,
+      tradeId: options?.tradeId ?? null,
       note: note?.trim() || null,
       createdAt: nowIso,
       updatedAt: nowIso,

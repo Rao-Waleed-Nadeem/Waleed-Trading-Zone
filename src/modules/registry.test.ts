@@ -57,11 +57,11 @@ describe("module registry", () => {
     expect(() => createModuleRegistry([mod, mod])).toThrow(/Duplicate module id/);
   });
 
-  it("initializes global app moduleRegistry cleanly with journal & analytics flagged off", () => {
+  it("initializes global app moduleRegistry cleanly with journal enabled & analytics flagged off", () => {
     expect(Array.isArray(moduleRegistry.all)).toBe(true);
-    expect(moduleRegistry.getById("journal")?.enabled).toBe(false);
+    expect(moduleRegistry.getById("journal")?.enabled).toBe(true);
     expect(moduleRegistry.getById("analytics")?.enabled).toBe(false);
-    expect(moduleRegistry.getRoutes().some((r) => r.path === "/trades")).toBe(false);
+    expect(moduleRegistry.getRoutes().some((r) => r.path === "/trades")).toBe(true);
     expect(moduleRegistry.getRoutes().some((r) => r.path === "/risk/calculate")).toBe(true);
   });
 

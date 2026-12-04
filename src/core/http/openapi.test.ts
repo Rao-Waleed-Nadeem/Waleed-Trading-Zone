@@ -56,6 +56,8 @@ describe("OpenAPI generator stub", () => {
       "/accounts",
       "/accounts/{id}",
       "/broker-profiles",
+      "/trades",
+      "/trades/{id}",
       "/me",
       "/sync",
     ];
@@ -63,7 +65,6 @@ describe("OpenAPI generator stub", () => {
     for (const path of expectedPaths) {
       expect(doc.paths[path], `Missing OpenAPI path ${path}`).toBeDefined();
     }
-    expect(doc.paths["/trades"]).toBeUndefined();
     expect(doc.paths["/analytics/summary"]).toBeUndefined();
   });
 });

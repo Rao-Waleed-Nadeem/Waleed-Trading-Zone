@@ -6,6 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
+  BookmarkCheckIcon,
+  BookmarkPlusIcon,
+  BookOpenIcon,
   CheckIcon,
   CopyIcon,
   PlusIcon,
@@ -162,6 +165,7 @@ export function CalculatorScreen() {
   } | null>(null);
 
   const [copied, setCopied] = useState(false);
+  const [planSaved, setPlanSaved] = useState(false);
 
   // Prevent async Dexie hydration from overwriting fields the user already started typing into.
   const dirtyRef = useRef({
@@ -645,6 +649,59 @@ export function CalculatorScreen() {
     }
   }
 
+  async function handleSavePlan() {
+    if (
+      calcResult?.ok !== true ||
+      parsedEntry === null ||
+      parsedSl === null ||
+      parsedTp === null ||
+      parsedBalance === null ||
+      parsedLeverage === null ||
+      parsedRisk === null
+    ) {
+      return;
+    }
+
+    const { journalStore } = await import("@/modules/journal/client");
+    await journalStore.savePlan(
+      {
+        tradingAccountId: activeAccount?.id ?? null,
+        instrumentId: selectedInstrument.id ?? `seed:${selectedInstrument.symbol}`,
+        symbol: selectedInstrument.symbol,
+        direction: calcResult.data.direction,
+        entry: parsedEntry,
+        sl: parsedSl,
+        tp: parsedTp,
+        lots: calcResult.data.lots,
+        riskAmount: Number(calcResult.data.actualRisk.toFixed(2)),
+        riskPercent: Number(calcResult.data.actualRiskPercent.toFixed(4)),
+        rr: Number(calcResult.data.rr.toFixed(4)),
+        calcSnapshot: {
+          symbol: selectedInstrument.symbol,
+          instrumentName: selectedInstrument.name,
+          accountName: activeAccount?.name ?? "Quick local account",
+          accountCcy,
+          balanceAtPlan: parsedBalance,
+          leverage: Math.round(parsedLeverage),
+          riskMode,
+          riskValue: parsedRisk,
+          contractSize: selectedInstrument.contractSize,
+          pipSize: selectedInstrument.pipSize,
+          digits: selectedInstrument.digits,
+          quoteCcy: selectedInstrument.quoteCcy,
+          fxRateUsed: calcResult.data.fxRateUsed,
+          brokerProfileId: activeProfile.id,
+          brokerProfileName: activeProfile.name,
+          output: calcResult.data,
+        },
+      },
+      { syncToServer: cloudSyncedUser }
+    );
+
+    setPlanSaved(true);
+    window.setTimeout(() => setPlanSaved(false), 2000);
+  }
+
   async function handlePullLivePrice() {
     dirtyRef.current.levels = true;
 
@@ -693,9 +750,9 @@ export function CalculatorScreen() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-2 px-3 py-2.5 sm:py-4">
       {/* Top Header */}
-      <header className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h1 className="text-sm font-semibold tracking-tight text-foreground">
+      <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <div className="flex items-center gap-1.5">
+          <h1 className="whitespace-nowrap text-sm font-semibold tracking-tight text-foreground">
             Waleed Trading Zone
           </h1>
           <button
@@ -704,7 +761,7 @@ export function CalculatorScreen() {
             onClick={() => setFxPanelOpen((open) => !open)}
             title="View FX freshness or set manual FX override"
             className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors",
+              "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors",
               fxState.error
                 ? "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
                 : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
@@ -728,20 +785,29 @@ export function CalculatorScreen() {
                   : "Sync-Free Calc"}
           </button>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <Link
             href="/specs"
             data-testid="specs-nav-link"
             title="Broker profiles & verify specs"
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
           >
             <ShieldCheckIcon className="size-3 text-muted-foreground" />
             Specs
           </Link>
           <Link
+            href="/journal"
+            data-testid="journal-nav-link"
+            title="Trade journal & saved plans"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <BookOpenIcon className="size-3 text-muted-foreground" />
+            Journal
+          </Link>
+          <Link
             href="/accounts"
             data-testid="accounts-nav-link"
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
           >
             <WalletIcon className="size-3 text-muted-foreground" />
             Accounts
@@ -756,11 +822,12 @@ export function CalculatorScreen() {
           {(entryStr || slStr || tpStr) && (
             <button
               type="button"
+              aria-label="Clear entry, stop loss, and take profit"
+              title="Clear levels"
               onClick={() => updateLevels("", "", "")}
-              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex h-7 items-center justify-center rounded-md px-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <RotateCcwIcon className="size-3" />
-              Clear
+              <RotateCcwIcon className="size-3.5" />
             </button>
           )}
         </div>
@@ -1276,26 +1343,50 @@ export function CalculatorScreen() {
             </div>
           </div>
 
-          <Button
-            type="button"
-            size="lg"
-            data-testid="copy-lot-button"
-            disabled={!formattedLots}
-            onClick={() => void handleCopyLots()}
-            className="h-11 shrink-0 gap-1.5 px-4 font-medium"
-          >
-            {copied ? (
-              <>
-                <CheckIcon className="size-4" />
-                Copied
-              </>
-            ) : (
-              <>
-                <CopyIcon className="size-4" />
-                Copy
-              </>
-            )}
-          </Button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              data-testid="save-plan-button"
+              disabled={calcResult?.ok !== true}
+              onClick={() => void handleSavePlan()}
+              className="h-11 shrink-0 gap-1.5 px-3 text-xs font-medium"
+            >
+              {planSaved ? (
+                <>
+                  <BookmarkCheckIcon className="size-4 text-emerald-400" />
+                  Saved
+                </>
+              ) : (
+                <>
+                  <BookmarkPlusIcon className="size-4" />
+                  Save plan
+                </>
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              size="lg"
+              data-testid="copy-lot-button"
+              disabled={!formattedLots}
+              onClick={() => void handleCopyLots()}
+              className="h-11 shrink-0 gap-1.5 px-3.5 font-medium"
+            >
+              {copied ? (
+                <>
+                  <CheckIcon className="size-4" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <CopyIcon className="size-4" />
+                  Copy
+                </>
+              )}
+            </Button>
+          </div>
         </div>
       </section>
 

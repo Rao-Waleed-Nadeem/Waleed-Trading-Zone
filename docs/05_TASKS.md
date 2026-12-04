@@ -59,7 +59,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Add `trades`, `tags`, `trade_tags`, `api_keys` tables + migrations, stub `modules/journal` and `modules/analytics` (descriptor only, feature-flagged off), `POST /risk/calculate` server mirror, `/api/v1/openapi.json` complete, event bus.
   AC: `docs/08_EXTENDING.md` written with a worked "how to add a module" example; adding a dummy module takes only a folder + 1 registry line (prove it in a test).
 
-- [ ] **T15 — Save plan to journal (phase 2 starter)** (needs: T14)
+- [x] **T15 — Save plan to journal (phase 2 starter)** (needs: T14)
   "Save plan" button on calculator → `planned` trade with `calc_snapshot`; simple trades list page; mark open/closed with exit price → P&L → balance event.
   AC: end-to-end on production.
 

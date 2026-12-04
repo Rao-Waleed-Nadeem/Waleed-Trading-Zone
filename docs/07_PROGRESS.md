@@ -184,3 +184,19 @@ Format:
   - Kept `journalModule` and `analyticsModule` registered with `enabled: false` so `/api/v1/openapi.json` and navigation omit unreleased endpoints until `T15`, while validating registration and conflict checks at boot.
   - Configured `POST /api/v1/risk/calculate` to invoke the exact pure `calculateRisk` engine with inline specs or seed-catalog `{ symbol }` lookup plus edge-cached `getUsdFxRates()` when cross-currency rates are not explicitly supplied.
 - **Known issues / owner actions needed**: None for T14. Next task: `T15 — Save plan to journal (phase 2 starter)`.
+
+## 2026-12-04 — T15 (Save plan to journal — phase 2 starter)
+- **Summary**: Enabled the `journal` module (`enabled: true`), implemented offline-first + cloud-synced trade planning and lifecycle management (`planned` -> `open` -> `closed` / `cancelled`), added `"Save plan"` + `"Journal"` navigation to `/calculator`, built the `/journal` screen (`src/app/(app)/journal/page.tsx`) with status filters and exit-price P&L calculation, wired automatic `balance_events` (`reason: "trade"`) and account balance updates on close, exposed `/api/v1/trades` + `/api/v1/trades/[id]` in OpenAPI 3.1, and added `/journal` to PWA precaching.
+- **Files created/modified**:
+  - Journal domain, P&L & schemas: `src/modules/journal/types.ts`, `src/modules/journal/pnl.ts`, `src/modules/journal/pnl.test.ts`, `src/modules/journal/schemas.ts`, `src/modules/journal/index.ts`
+  - Journal API & service: `src/modules/journal/server/journalService.ts`, `src/app/api/v1/trades/route.ts`, `src/app/api/v1/trades/route.test.ts`, `src/app/api/v1/trades/[id]/route.ts`, `src/app/api/v1/trades/[id]/route.test.ts`
+  - Offline storage, store & UI: `src/core/storage/localDb.ts` (Dexie `v4` `trades` table), `public/sw.js` (`wtz-shell-v2` precaching `/journal`), `src/modules/accounts/client/accountsStore.ts`, `src/modules/journal/client/journalStore.ts`, `src/modules/journal/client/journalStore.test.ts`, `src/modules/journal/client/index.ts`, `src/modules/journal/ui/JournalScreen.tsx`, `src/app/(app)/journal/page.tsx`, `src/modules/risk-calculator/ui/CalculatorScreen.tsx`
+  - Tests & docs: `src/modules/registry.test.ts`, `src/core/http/openapi.test.ts`, `tests/e2e/journal.spec.ts`, `docs/05_TASKS.md`, `docs/07_PROGRESS.md`
+- **Verification**:
+  - `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build`: all passed (`0` errors).
+  - `pnpm test`: 49 test files, 160 unit tests passed (`pnl.test.ts`, `journalStore.test.ts`, `trades` route tests, `openapi.test.ts`, `registry.test.ts`, plus existing suites).
+  - `pnpm test:e2e`: all 10 Playwright mobile E2E tests passed (including `tests/e2e/journal.spec.ts` full offline/reload trade lifecycle and `balance_events` audit update).
+- **Decisions / notes**:
+  - Lazy-loaded `@/modules/journal/client` only when the user taps `"Save plan"` so `/calculator` keeps its `184 kB` first-load budget and sub-16ms input-to-paint latency.
+  - Updated `public/sw.js` (`wtz-shell-v2`) to precache `/journal` alongside `/calculator`, `/specs`, and `/accounts` so direct offline reloads on `/journal` stay self-contained without falling back to `/calculator`.
+- **Known issues / owner actions needed**: None — all MVP roadmap tasks (`T01`–`T15`) are complete. Ready for production deployment verification and phase-2 backlog prioritization.

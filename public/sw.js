@@ -1,10 +1,11 @@
-const SHELL_CACHE = "wtz-shell-v1";
-const STATIC_CACHE = "wtz-static-v1";
+const SHELL_CACHE = "wtz-shell-v2";
+const STATIC_CACHE = "wtz-static-v2";
 
 const PRECACHE_ROUTES = [
   "/",
   "/calculator",
   "/specs",
+  "/journal",
   "/accounts",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
