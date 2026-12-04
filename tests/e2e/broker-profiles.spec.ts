@@ -7,7 +7,7 @@ test.describe("Broker Profiles & Spec Verification (T11)", () => {
   }) => {
     await page.goto("/calculator", { waitUntil: "networkidle" });
 
-    // 1) Calculator prefilled with VebsonFX broker profile & XAUUSD shows "verify spec" initially
+    // 1) Calculator prefilled with VebsonFX broker profile & standard-verified XAUUSD shows "verified"
     const profileSelect = page.getByTestId("calculator-broker-profile-select");
     await expect(profileSelect).toBeVisible();
     await expect(profileSelect).toContainText("VebsonFX");
@@ -15,7 +15,7 @@ test.describe("Broker Profiles & Spec Verification (T11)", () => {
     await page.getByTestId("instrument-picker-trigger").click();
     await page.getByTestId("instrument-search-input").fill("xauusd");
     await page.getByTestId("instrument-option-XAUUSD").click();
-    await expect(page.getByTestId("verify-spec-badge")).toBeVisible();
+    await expect(page.getByTestId("verified-spec-badge")).toBeVisible();
 
     // Enter Golden XAUUSD setup: Balance 10000, 1% ($100), Entry 2600, SL 2590, TP 2620 => 0.10 lots (CS=100)
     await page.getByTestId("balance-input").fill("10000");
@@ -28,12 +28,15 @@ test.describe("Broker Profiles & Spec Verification (T11)", () => {
 
     await expect(page.getByTestId("lot-size-output")).toHaveText("0.10");
 
-    // 2) Navigate to Verify Specs (/specs), verify XAUUSD under VebsonFX
+    // 2) Navigate to Verify Specs (/specs), verify toggling verified/unverified under VebsonFX
     await page.getByTestId("specs-nav-link").click();
     await page.waitForURL("**/specs");
 
     await expect(page.getByTestId("broker-profile-select")).toContainText("VebsonFX");
     await page.getByTestId("specs-search-input").fill("XAUUSD");
+    await expect(page.getByTestId("spec-row-verified-XAUUSD")).toBeVisible();
+
+    await page.getByTestId("spec-row-verify-toggle-XAUUSD").click();
     await expect(page.getByTestId("spec-row-unverified-XAUUSD")).toBeVisible();
 
     await page.getByTestId("spec-row-verify-toggle-XAUUSD").click();

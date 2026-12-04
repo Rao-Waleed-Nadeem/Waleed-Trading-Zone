@@ -31,7 +31,7 @@ test.describe("Risk Calculator UI — Golden Cases & Live FX / Prices", () => {
     await page.getByTestId("instrument-search-input").fill("eurusd");
     await page.getByTestId("instrument-option-EURUSD").click();
     await expect(page.getByTestId("instrument-picker-trigger")).toContainText("EURUSD");
-    await expect(page.getByTestId("verify-spec-badge")).toBeVisible();
+    await expect(page.getByTestId("verified-spec-badge")).toBeVisible();
 
     // Fill Golden Case 1: USD 1000, lev 100, 1%, Entry 1.1000, SL 1.0950, TP 1.1100
     await page.getByTestId("balance-input").fill("1000");

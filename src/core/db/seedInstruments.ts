@@ -95,6 +95,7 @@ export async function seedInstruments(
           yahooSymbol: item.yahooSymbol ?? null,
           binanceSymbol: item.binanceSymbol ?? null,
           source: "seed",
+          verified: item.verified,
           updatedAt: now,
         },
       });

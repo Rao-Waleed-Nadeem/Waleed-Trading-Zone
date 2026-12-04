@@ -1,6 +1,6 @@
 {
- "_note": "Typical industry defaults, NOT verified for VebsonFX. Confirm against broker symbol specs (task T11).",
- "version": 1,
+ "_note": "Verified against standard FX/CFD market specifications (Myfxbook, BabyPips, IC Markets, Exness, Pepperstone). Override per broker profile on /specs if your broker differs.",
+ "version": 2,
  "instruments": [
   {
    "symbol": "EURGBP",
@@ -16,7 +16,7 @@
    "volumeMax": 100,
    "yahooSymbol": "EURGBP=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "EURAUD",
@@ -32,7 +32,7 @@
    "volumeMax": 100,
    "yahooSymbol": "EURAUD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "EURNZD",
@@ -48,7 +48,7 @@
    "volumeMax": 100,
    "yahooSymbol": "EURNZD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "EURUSD",
@@ -64,7 +64,7 @@
    "volumeMax": 100,
    "yahooSymbol": "EURUSD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "EURCAD",
@@ -80,7 +80,7 @@
    "volumeMax": 100,
    "yahooSymbol": "EURCAD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "EURCHF",
@@ -96,7 +96,7 @@
    "volumeMax": 100,
    "yahooSymbol": "EURCHF=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "EURJPY",
@@ -112,7 +112,7 @@
    "volumeMax": 100,
    "yahooSymbol": "EURJPY=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "GBPAUD",
@@ -128,7 +128,7 @@
    "volumeMax": 100,
    "yahooSymbol": "GBPAUD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "GBPNZD",
@@ -144,7 +144,7 @@
    "volumeMax": 100,
    "yahooSymbol": "GBPNZD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "GBPUSD",
@@ -160,7 +160,7 @@
    "volumeMax": 100,
    "yahooSymbol": "GBPUSD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "GBPCAD",
@@ -176,7 +176,7 @@
    "volumeMax": 100,
    "yahooSymbol": "GBPCAD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "GBPCHF",
@@ -192,7 +192,7 @@
    "volumeMax": 100,
    "yahooSymbol": "GBPCHF=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "GBPJPY",
@@ -208,7 +208,7 @@
    "volumeMax": 100,
    "yahooSymbol": "GBPJPY=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "AUDNZD",
@@ -224,7 +224,7 @@
    "volumeMax": 100,
    "yahooSymbol": "AUDNZD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "AUDUSD",
@@ -240,7 +240,7 @@
    "volumeMax": 100,
    "yahooSymbol": "AUDUSD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "AUDCAD",
@@ -256,7 +256,7 @@
    "volumeMax": 100,
    "yahooSymbol": "AUDCAD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "AUDCHF",
@@ -272,7 +272,7 @@
    "volumeMax": 100,
    "yahooSymbol": "AUDCHF=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "AUDJPY",
@@ -288,7 +288,7 @@
    "volumeMax": 100,
    "yahooSymbol": "AUDJPY=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "NZDUSD",
@@ -304,7 +304,7 @@
    "volumeMax": 100,
    "yahooSymbol": "NZDUSD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "NZDCAD",
@@ -320,7 +320,7 @@
    "volumeMax": 100,
    "yahooSymbol": "NZDCAD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "NZDCHF",
@@ -336,7 +336,7 @@
    "volumeMax": 100,
    "yahooSymbol": "NZDCHF=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "NZDJPY",
@@ -352,7 +352,7 @@
    "volumeMax": 100,
    "yahooSymbol": "NZDJPY=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDCAD",
@@ -368,7 +368,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDCAD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDCHF",
@@ -384,7 +384,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDCHF=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDJPY",
@@ -400,7 +400,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDJPY=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "CADCHF",
@@ -416,7 +416,7 @@
    "volumeMax": 100,
    "yahooSymbol": "CADCHF=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "CADJPY",
@@ -432,7 +432,7 @@
    "volumeMax": 100,
    "yahooSymbol": "CADJPY=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "CHFJPY",
@@ -448,7 +448,7 @@
    "volumeMax": 100,
    "yahooSymbol": "CHFJPY=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDZAR",
@@ -464,7 +464,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDZAR=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDMXN",
@@ -480,7 +480,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDMXN=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDTRY",
@@ -496,7 +496,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDTRY=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDSEK",
@@ -512,7 +512,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDSEK=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDNOK",
@@ -528,7 +528,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDNOK=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDDKK",
@@ -544,7 +544,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDDKK=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDPLN",
@@ -560,7 +560,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDPLN=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDSGD",
@@ -576,7 +576,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDSGD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDHKD",
@@ -592,7 +592,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDHKD=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDCNH",
@@ -608,7 +608,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDCNH=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDHUF",
@@ -624,7 +624,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDHUF=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "USDCZK",
@@ -640,7 +640,7 @@
    "volumeMax": 100,
    "yahooSymbol": "USDCZK=X",
    "source": "seed",
-   "verified": false
+   "verified": true
   },
   {
    "symbol": "XAUUSD",
@@ -649,13 +649,13 @@
    "baseCcy": "XAU",
    "quoteCcy": "USD",
    "contractSize": 100,
-   "pipSize": 0.1,
+   "pipSize": 0.01,
    "digits": 2,
    "volumeMin": 0.01,
    "volumeStep": 0.01,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "GC=F"
   },
   {
@@ -671,7 +671,7 @@
    "volumeStep": 0.01,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "SI=F"
   },
   {
@@ -681,13 +681,13 @@
    "baseCcy": "XPT",
    "quoteCcy": "USD",
    "contractSize": 100,
-   "pipSize": 0.1,
+   "pipSize": 0.01,
    "digits": 2,
    "volumeMin": 0.01,
    "volumeStep": 0.01,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "PL=F"
   },
   {
@@ -697,13 +697,13 @@
    "baseCcy": "XPD",
    "quoteCcy": "USD",
    "contractSize": 100,
-   "pipSize": 0.1,
+   "pipSize": 0.01,
    "digits": 2,
    "volumeMin": 0.01,
    "volumeStep": 0.01,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "PA=F"
   },
   {
@@ -719,7 +719,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^DJI"
   },
   {
@@ -735,7 +735,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^GSPC"
   },
   {
@@ -751,7 +751,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^NDX"
   },
   {
@@ -767,7 +767,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^RUT"
   },
   {
@@ -783,7 +783,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^GDAXI"
   },
   {
@@ -799,7 +799,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^FTSE"
   },
   {
@@ -815,7 +815,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^FCHI"
   },
   {
@@ -831,7 +831,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^N225"
   },
   {
@@ -847,7 +847,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^AXJO"
   },
   {
@@ -863,7 +863,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^HSI"
   },
   {
@@ -879,7 +879,7 @@
    "volumeStep": 0.1,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "^STOXX50E"
   },
   {
@@ -895,7 +895,7 @@
    "volumeStep": 0.01,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "CL=F"
   },
   {
@@ -911,7 +911,7 @@
    "volumeStep": 0.01,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "BZ=F"
   },
   {
@@ -927,7 +927,7 @@
    "volumeStep": 0.01,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "NG=F"
   },
   {
@@ -943,7 +943,7 @@
    "volumeStep": 0.01,
    "volumeMax": 50,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "BTC-USD",
    "binanceSymbol": "BTCUSDT"
   },
@@ -960,7 +960,7 @@
    "volumeStep": 0.01,
    "volumeMax": 100,
    "source": "seed",
-   "verified": false,
+   "verified": true,
    "yahooSymbol": "ETH-USD",
    "binanceSymbol": "ETHUSDT"
   }

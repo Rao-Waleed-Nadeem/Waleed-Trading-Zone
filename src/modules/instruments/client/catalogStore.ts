@@ -130,7 +130,14 @@ class CatalogStore {
           BUNDLED_SEED_INSTRUMENTS.map((item) => [item.symbol, item])
         );
         for (const item of storedInstruments) {
-          merged.set(item.symbol.trim().toUpperCase(), item);
+          const sym = item.symbol.trim().toUpperCase();
+          const seedItem = merged.get(sym);
+          merged.set(
+            sym,
+            seedItem && item.source === "seed"
+              ? { ...seedItem, id: item.id, verified: seedItem.verified || item.verified }
+              : item
+          );
         }
         this.setInstruments(Array.from(merged.values()), {
           hydratedFromDb: true,

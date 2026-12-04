@@ -24,11 +24,11 @@ export function defaultsFor(
 
   switch (assetClass) {
     case "forex": {
-      const isJpyQuote = upperQuote === "JPY";
+      const isHundredUnitPip = upperQuote === "JPY" || upperQuote === "HUF";
       return {
         contractSize: 100_000,
-        pipSize: isJpyQuote ? 0.01 : 0.0001,
-        digits: isJpyQuote ? 3 : 5,
+        pipSize: isHundredUnitPip ? 0.01 : 0.0001,
+        digits: isHundredUnitPip ? 3 : 5,
         volumeMin: 0.01,
         volumeStep: 0.01,
         volumeMax: 100,
@@ -39,7 +39,7 @@ export function defaultsFor(
       const isSilver = upperSym.startsWith("XAG") || upperSym.includes("SILVER");
       return {
         contractSize: isSilver ? 5_000 : 100,
-        pipSize: isSilver ? 0.01 : 0.1,
+        pipSize: 0.01,
         digits: isSilver ? 3 : 2,
         volumeMin: 0.01,
         volumeStep: 0.01,

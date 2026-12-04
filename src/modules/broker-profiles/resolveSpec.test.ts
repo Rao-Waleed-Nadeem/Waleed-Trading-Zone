@@ -3,7 +3,7 @@ import type { CatalogInstrument } from "@/modules/instruments/types";
 import { BUNDLED_SEED_INSTRUMENTS } from "@/modules/instruments/seed";
 import { calculateRisk, createFxLookup } from "@/modules/risk-calculator/engine";
 import { hasCustomSpecOverrides, resolveEffectiveInstrument } from "./resolveSpec";
-import type { InstrumentSpecOverride } from "./types";
+import { DEFAULT_BROKER_PROFILE_ID, type InstrumentSpecOverride } from "./types";
 
 const XAUUSD_BASE: CatalogInstrument = BUNDLED_SEED_INSTRUMENTS.find(
   (inst) => inst.symbol === "XAUUSD"
@@ -19,12 +19,20 @@ describe("resolveEffectiveInstrument", () => {
     expect(resolved.brokerProfileId).toBeNull();
   });
 
-  it("marks instrument unverified when active profile has no override record yet", () => {
+  it("inherits base verified state on default profile and marks secondary profiles unverified without override", () => {
     const verifiedBase: CatalogInstrument = { ...XAUUSD_BASE, verified: true };
-    const resolved = resolveEffectiveInstrument(verifiedBase, null, "profile-b");
-    expect(resolved.verified).toBe(false);
-    expect(resolved.hasOverride).toBe(false);
-    expect(resolved.brokerProfileId).toBe("profile-b");
+    const defaultResolved = resolveEffectiveInstrument(
+      verifiedBase,
+      null,
+      DEFAULT_BROKER_PROFILE_ID
+    );
+    expect(defaultResolved.verified).toBe(true);
+    expect(defaultResolved.brokerProfileId).toBe(DEFAULT_BROKER_PROFILE_ID);
+
+    const secondaryResolved = resolveEffectiveInstrument(verifiedBase, null, "profile-b");
+    expect(secondaryResolved.verified).toBe(false);
+    expect(secondaryResolved.hasOverride).toBe(false);
+    expect(secondaryResolved.brokerProfileId).toBe("profile-b");
   });
 
   it("applies override fields (`override ?? instrument`) and changes lot sizing across profiles", () => {

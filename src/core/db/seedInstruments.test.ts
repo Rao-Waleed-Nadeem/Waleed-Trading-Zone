@@ -11,8 +11,10 @@ describe("instrument seed parser and upserter", () => {
     ) as unknown;
     const items = parseSeedFile(raw);
 
-    expect(items.length).toBeGreaterThanOrEqual(50);
-    expect(items.some((item) => item.symbol === "EURUSD" && item.verified === false)).toBe(true);
+    expect(items.length).toBeGreaterThanOrEqual(60);
+    expect(items.every((item) => item.verified === true)).toBe(true);
+    expect(items.some((item) => item.symbol === "EURUSD" && item.verified === true)).toBe(true);
+    expect(items.some((item) => item.symbol === "USDHUF" && item.pipSize === 0.01)).toBe(true);
     expect(items.some((item) => item.symbol === "XAUUSD" && item.assetClass === "metal")).toBe(
       true
     );

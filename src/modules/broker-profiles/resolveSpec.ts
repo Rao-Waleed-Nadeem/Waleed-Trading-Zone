@@ -1,5 +1,9 @@
 import type { CatalogInstrument } from "@/modules/instruments/types";
-import type { EffectiveCatalogInstrument, InstrumentSpecOverride } from "./types";
+import {
+  DEFAULT_BROKER_PROFILE_ID,
+  type EffectiveCatalogInstrument,
+  type InstrumentSpecOverride,
+} from "./types";
 
 const OVERRIDE_SPEC_KEYS = [
   "contractSize",
@@ -24,9 +28,10 @@ export function hasCustomSpecOverrides(
 /**
  * Pure effective-spec resolution: `override ?? instrument`.
  *
- * When a broker profile is active, verification status is tracked per-profile
- * (falling back to false if no override record exists yet for that profile),
- * so switching profiles accurately reflects whether specs were verified on that broker.
+ * The default profile inherits `baseInstrument.verified` (standard-verified
+ * catalog defaults stay verified until a user explicitly marks them unverified
+ * or overrides them), whereas secondary custom broker profiles start unverified
+ * when no override exists yet so per-broker specs remain independent.
  */
 export function resolveEffectiveInstrument(
   baseInstrument: CatalogInstrument,
@@ -45,7 +50,8 @@ export function resolveEffectiveInstrument(
   if (!override) {
     return {
       ...baseInstrument,
-      verified: false,
+      verified:
+        activeProfileId === DEFAULT_BROKER_PROFILE_ID ? Boolean(baseInstrument.verified) : false,
       symbolAlias: null,
       hasOverride: false,
       brokerProfileId: activeProfileId,
