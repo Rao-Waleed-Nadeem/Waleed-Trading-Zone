@@ -26,7 +26,12 @@ import {
 } from "@/modules/accounts/client";
 import type { TradingAccount } from "@/modules/accounts/types";
 import { AccountWizardDialog } from "@/modules/accounts/ui/AccountWizardDialog";
-import { catalogStore, type CatalogInstrument } from "@/modules/instruments";
+import {
+  catalogStore,
+  type CatalogInstrument,
+  type CreateInstrumentBody,
+} from "@/modules/instruments";
+import { InstrumentSpecDialog } from "@/modules/instruments/ui/InstrumentSpecDialog";
 import {
   computeRateAgeMs,
   formatConversionRate,
@@ -115,6 +120,7 @@ export function CalculatorScreen() {
   const [riskMode, setRiskMode] = useState<RiskMode>(DEFAULT_CALCULATOR_ACCOUNT.riskMode);
   const [riskValueStr, setRiskValueStr] = useState<string>(DEFAULT_CALCULATOR_ACCOUNT.riskValue);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [specDraft, setSpecDraft] = useState<CreateInstrumentBody | null>(null);
   const [cloudSyncedUser, setCloudSyncedUser] = useState(false);
 
   const [entryStr, setEntryStr] = useState<string>("");
@@ -205,7 +211,10 @@ export function CalculatorScreen() {
       if (!active) return;
       if (authStatus.authenticated) {
         setCloudSyncedUser(true);
-        const syncRes = await accountsStore.syncWithServer();
+        const [syncRes] = await Promise.all([
+          accountsStore.syncWithServer(),
+          catalogStore.syncUserInstruments(),
+        ]);
         if (active && syncRes.synced && !dirtyRef.current.account) {
           const syncedActive = selectActiveAccount(accountsStore.getSnapshot());
           if (syncedActive) {
@@ -704,12 +713,42 @@ export function CalculatorScreen() {
 
       {/* Instrument Picker + Spec summary */}
       <section className="space-y-1">
-        <InstrumentPicker selected={selectedInstrument} onSelect={handleSelectInstrument} />
+        <InstrumentPicker
+          selected={selectedInstrument}
+          syncToServer={cloudSyncedUser}
+          onSelect={handleSelectInstrument}
+          onEditSpec={(draft) => setSpecDraft(draft)}
+        />
         <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
-          <span className="truncate">
+          <button
+            type="button"
+            data-testid="edit-spec-button"
+            onClick={() =>
+              setSpecDraft({
+                symbol: selectedInstrument.symbol,
+                name: selectedInstrument.name,
+                assetClass: selectedInstrument.assetClass,
+                ...(selectedInstrument.baseCcy ? { baseCcy: selectedInstrument.baseCcy } : {}),
+                quoteCcy: selectedInstrument.quoteCcy,
+                contractSize: selectedInstrument.contractSize,
+                pipSize: selectedInstrument.pipSize,
+                digits: selectedInstrument.digits,
+                volumeMin: selectedInstrument.volumeMin,
+                volumeStep: selectedInstrument.volumeStep,
+                volumeMax: selectedInstrument.volumeMax,
+                leverageCap: selectedInstrument.leverageCap ?? null,
+                yahooSymbol: selectedInstrument.yahooSymbol ?? null,
+                binanceSymbol: selectedInstrument.binanceSymbol ?? null,
+                source: selectedInstrument.source,
+                verified: selectedInstrument.verified,
+              })
+            }
+            className="truncate text-left underline decoration-border underline-offset-2 transition-colors hover:text-foreground"
+            title="Edit instrument specs or mark verified"
+          >
             CS {selectedInstrument.contractSize.toLocaleString()} · Pip {selectedInstrument.pipSize}{" "}
             · Step {selectedInstrument.volumeStep}
-          </span>
+          </button>
           <div className="flex shrink-0 items-center gap-1.5">
             {isUsdParity && (
               <span
@@ -1404,6 +1443,12 @@ export function CalculatorScreen() {
         open={wizardOpen}
         onOpenChange={setWizardOpen}
         onCreated={(acc) => applyAccountToInputs(acc)}
+      />
+      <InstrumentSpecDialog
+        draft={specDraft}
+        syncToServer={cloudSyncedUser}
+        onClose={() => setSpecDraft(null)}
+        onSaved={(saved) => handleSelectInstrument(saved)}
       />
     </main>
   );

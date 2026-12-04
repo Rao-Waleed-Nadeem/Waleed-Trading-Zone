@@ -1,7 +1,10 @@
 import { getLocalDb, type WaleedTradingZoneLocalDb } from "@/core/storage/localDb";
+import type { CreateInstrumentBody } from "../schemas";
 import { InstrumentSearchIndex, type SearchOptions } from "../search";
 import { BUNDLED_SEED_INSTRUMENTS } from "../seed";
 import type { CatalogInstrument } from "../types";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const META_CATALOG_ETAG = "catalog_etag";
 const META_CATALOG_SYNCED_AT = "catalog_synced_at";
@@ -211,18 +214,19 @@ class CatalogStore {
       const serverItems = payload.data.instruments;
       const nextEtag = payload.data.etag ?? response.headers.get("etag") ?? null;
 
-      // Preserve any local-only items (e.g. offline user additions) while refreshing server rows
+      // Preserve user-added or locally verified instruments while refreshing server catalog
       const merged = new Map<string, CatalogInstrument>();
+      for (const serverItem of serverItems) {
+        const key = serverItem.symbol.trim().toUpperCase();
+        merged.set(key, {
+          ...serverItem,
+          symbol: key,
+        });
+      }
       for (const existing of this.bySymbol.values()) {
-        if (existing.source !== "seed") {
+        if (existing.source !== "seed" || existing.verified) {
           merged.set(existing.symbol, existing);
         }
-      }
-      for (const serverItem of serverItems) {
-        merged.set(serverItem.symbol.trim().toUpperCase(), {
-          ...serverItem,
-          symbol: serverItem.symbol.trim().toUpperCase(),
-        });
       }
 
       const nextList = Array.from(merged.values());
@@ -245,6 +249,147 @@ class CatalogStore {
       return { status: "updated" };
     } catch {
       return { status: "offline_or_error" };
+    }
+  }
+
+  async saveInstrument(
+    input: CreateInstrumentBody,
+    options?: {
+      db?: WaleedTradingZoneLocalDb | null;
+      fetchImpl?: typeof fetch;
+      syncToServer?: boolean;
+    }
+  ): Promise<{ instrument: CatalogInstrument; synced: boolean }> {
+    const symbol = input.symbol.trim().toUpperCase();
+    const existing = this.bySymbol.get(symbol);
+    const nowIso = new Date().toISOString();
+
+    const localInstrument: CatalogInstrument = {
+      id: existing?.id ?? `local:${symbol}`,
+      symbol,
+      name: input.name.trim(),
+      assetClass: input.assetClass,
+      ...(input.baseCcy ? { baseCcy: input.baseCcy.trim().toUpperCase() } : {}),
+      quoteCcy: input.quoteCcy.trim().toUpperCase(),
+      contractSize: input.contractSize,
+      pipSize: input.pipSize,
+      digits: input.digits,
+      volumeMin: input.volumeMin,
+      volumeStep: input.volumeStep,
+      volumeMax: input.volumeMax,
+      ...(input.leverageCap !== null && input.leverageCap !== undefined
+        ? { leverageCap: input.leverageCap }
+        : {}),
+      ...(input.yahooSymbol ? { yahooSymbol: input.yahooSymbol } : {}),
+      ...(input.binanceSymbol ? { binanceSymbol: input.binanceSymbol } : {}),
+      source: input.source,
+      verified: input.verified,
+      updatedAt: nowIso,
+    };
+
+    await this.upsertInstruments([localInstrument], options?.db);
+
+    if (options?.syncToServer === false) {
+      return { instrument: localInstrument, synced: false };
+    }
+
+    const fetchFn = options?.fetchImpl ?? (typeof fetch === "function" ? fetch : undefined);
+    if (!fetchFn) {
+      return { instrument: localInstrument, synced: false };
+    }
+
+    try {
+      const hasServerUuid = existing?.id ? UUID_PATTERN.test(existing.id) : false;
+      const response = hasServerUuid
+        ? await fetchFn(`/api/v1/instruments/${existing!.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: localInstrument.name,
+              assetClass: localInstrument.assetClass,
+              baseCcy: localInstrument.baseCcy ?? null,
+              quoteCcy: localInstrument.quoteCcy,
+              contractSize: localInstrument.contractSize,
+              pipSize: localInstrument.pipSize,
+              digits: localInstrument.digits,
+              volumeMin: localInstrument.volumeMin,
+              volumeStep: localInstrument.volumeStep,
+              volumeMax: localInstrument.volumeMax,
+              leverageCap: localInstrument.leverageCap ?? null,
+              yahooSymbol: localInstrument.yahooSymbol ?? null,
+              binanceSymbol: localInstrument.binanceSymbol ?? null,
+              verified: localInstrument.verified,
+            }),
+          })
+        : await fetchFn("/api/v1/instruments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              symbol: localInstrument.symbol,
+              name: localInstrument.name,
+              assetClass: localInstrument.assetClass,
+              ...(localInstrument.baseCcy ? { baseCcy: localInstrument.baseCcy } : {}),
+              quoteCcy: localInstrument.quoteCcy,
+              contractSize: localInstrument.contractSize,
+              pipSize: localInstrument.pipSize,
+              digits: localInstrument.digits,
+              volumeMin: localInstrument.volumeMin,
+              volumeStep: localInstrument.volumeStep,
+              volumeMax: localInstrument.volumeMax,
+              leverageCap: localInstrument.leverageCap ?? null,
+              yahooSymbol: localInstrument.yahooSymbol ?? null,
+              binanceSymbol: localInstrument.binanceSymbol ?? null,
+              source: localInstrument.source,
+              verified: localInstrument.verified,
+            }),
+          });
+
+      if (!response.ok) {
+        return { instrument: localInstrument, synced: false };
+      }
+
+      const payload = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        data?: { instrument?: CatalogInstrument };
+      } | null;
+
+      if (payload?.ok && payload.data?.instrument) {
+        await this.upsertInstruments([payload.data.instrument], options?.db);
+        return { instrument: payload.data.instrument, synced: true };
+      }
+      return { instrument: localInstrument, synced: false };
+    } catch {
+      return { instrument: localInstrument, synced: false };
+    }
+  }
+
+  async syncUserInstruments(options?: {
+    db?: WaleedTradingZoneLocalDb | null;
+    fetchImpl?: typeof fetch;
+  }): Promise<void> {
+    const fetchFn = options?.fetchImpl ?? (typeof fetch === "function" ? fetch : undefined);
+    if (!fetchFn) return;
+
+    try {
+      const response = await fetchFn("/api/v1/instruments?scope=mine&limit=100", {
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+
+      const payload = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        data?: { instruments?: CatalogInstrument[] };
+      } | null;
+
+      if (
+        payload?.ok &&
+        Array.isArray(payload.data?.instruments) &&
+        payload.data.instruments.length > 0
+      ) {
+        await this.upsertInstruments(payload.data.instruments, options?.db);
+      }
+    } catch {
+      // Offline / optional sync: keep local catalog untouched.
     }
   }
 

@@ -39,7 +39,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Auth.js v5 (GitHub/Google). Accounts module: create account wizard (name, currency, balance, leverage, default risk mode/value), edit inline from calculator, `balance_events`. Local-first with sync endpoint.
   AC: works logged-out (local) and logged-in (synced across devices); calculator pulls balance/risk from active account; mandatory inputs enforced (no lot output until all valid).
 
-- [ ] **T10 — Instrument lookup & auto-add** (needs: T06, T08)
+- [x] **T10 — Instrument lookup & auto-add** (needs: T06, T08)
   Providers (Yahoo, Binance, optional Twelve Data), `POST /instruments/lookup`, `POST /instruments`, one-tap "Add", spec editor, `verified` badge. Typing an unknown symbol (e.g. "AAPL", "SOLUSD", "USDPKR") offers "Search online".
   AC: adding AAPL and SOLUSD works end-to-end on production and they are instantly usable offline afterwards; provider outage handled.
 

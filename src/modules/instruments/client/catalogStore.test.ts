@@ -131,4 +131,85 @@ describe("catalogStore (Dexie offline-first + background refresh)", () => {
 
     unsub();
   });
+
+  it("saves newly added instruments offline when logged out (401) and syncs when authenticated (201)", async () => {
+    const db = makeTestDb();
+    openDbs.push(db);
+    await catalogStore.hydrateFromLocalDb(db);
+
+    const fetch401 = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(JSON.stringify({ ok: false }), { status: 401 }));
+
+    const localRes = await catalogStore.saveInstrument(
+      {
+        symbol: "SOLUSD",
+        name: "Solana / US Dollar",
+        assetClass: "crypto",
+        baseCcy: "SOL",
+        quoteCcy: "USD",
+        contractSize: 1,
+        pipSize: 0.01,
+        digits: 2,
+        volumeMin: 0.01,
+        volumeStep: 0.01,
+        volumeMax: 100,
+        binanceSymbol: "SOLUSDT",
+        yahooSymbol: "SOL-USD",
+        source: "binance",
+        verified: false,
+      },
+      { db, fetchImpl: fetch401 }
+    );
+
+    expect(localRes.synced).toBe(false);
+    expect(localRes.instrument.symbol).toBe("SOLUSD");
+    expect(catalogStore.search("solusd")[0]?.symbol).toBe("SOLUSD");
+
+    const dbRow = await db.instruments.get("SOLUSD");
+    expect(dbRow?.binanceSymbol).toBe("SOLUSDT");
+
+    const serverUuid = "00000000-0000-4000-8000-000000000333";
+    const fetch201 = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          data: {
+            instrument: {
+              ...localRes.instrument,
+              id: serverUuid,
+              verified: true,
+            },
+          },
+          meta: { requestId: "inst-1" },
+        }),
+        { status: 201 }
+      )
+    );
+
+    const syncedRes = await catalogStore.saveInstrument(
+      {
+        symbol: "SOLUSD",
+        name: "Solana / US Dollar",
+        assetClass: "crypto",
+        baseCcy: "SOL",
+        quoteCcy: "USD",
+        contractSize: 1,
+        pipSize: 0.01,
+        digits: 2,
+        volumeMin: 0.01,
+        volumeStep: 0.01,
+        volumeMax: 100,
+        binanceSymbol: "SOLUSDT",
+        yahooSymbol: "SOL-USD",
+        source: "binance",
+        verified: true,
+      },
+      { db, fetchImpl: fetch201 }
+    );
+
+    expect(syncedRes.synced).toBe(true);
+    expect(catalogStore.getBySymbol("SOLUSD")?.id).toBe(serverUuid);
+    expect(catalogStore.getBySymbol("SOLUSD")?.verified).toBe(true);
+  });
 });

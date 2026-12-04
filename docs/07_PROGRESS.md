@@ -100,3 +100,17 @@ Format:
   - Committed inline calculator balance `balance_events` on input blur (`commitBalanceAuditEvent`) rather than every keystroke so calculator recalculations stay zero-latency (~0 ms) without polluting the audit trail with intermediate digits.
   - Made OAuth provider buttons render dynamically based on `AUTH_GITHUB_*` / `AUTH_GOOGLE_*` env vars while defaulting `/api/auth/session` safely when unconfigured so local-only offline usage and CI builds work with zero console errors.
 - **Known issues / owner actions needed**: GitHub OAuth is active and verified on production (`https://waleed-trading-zone.vercel.app`). Google OAuth (`AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`) remains optional and will activate automatically if added later to Vercel + `.env.local`. Next task: `T10 — Instrument lookup & auto-add`.
+
+## 2026-12-04 — T10 — Instrument lookup & auto-add
+- **What changed**:
+  - Implemented multi-provider instrument lookup & spec defaults under `src/modules/instruments/providers/` (`defaults.ts` `defaultsFor`, `yahooLookup.ts`, `binanceLookup.ts` using `data-api.binance.vision`/`api.binance.com` with 6 h cache, and optional `twelvedataLookup.ts`) plus `src/modules/instruments/server/lookupService.ts` (4 s timeout, 1 retry, circuit breakers, cross-provider symbol merging, ranking, and 502 outage mapping).
+  - Extended `src/modules/instruments/schemas.ts`, `server/catalogService.ts`, and `index.ts` with `POST /api/v1/instruments/lookup`, `POST /api/v1/instruments`, `PATCH/DELETE /api/v1/instruments/[id]`, and `scope=mine` support on `GET /api/v1/instruments`, updating OpenAPI documentation automatically.
+  - Extended local-first `catalogStore` (`saveInstrument`, `syncUserInstruments`) and built `lookupClient.ts` (`searchInstrumentsOnline`) + `InstrumentSpecDialog.tsx` (editable specs + broker `verified` toggle).
+  - Updated `InstrumentPicker.tsx` and `CalculatorScreen.tsx` to offer `"Search online"` for unknown symbols (`AAPL`, `SOLUSD`, `USDPKR`), one-tap `"Add"`, inline `"Edit spec"`, `"verified"` / `"verify spec"` badges, and provider-outage manual-entry fallback.
+  - Added provider/service/store/route unit tests and Playwright E2E coverage (`tests/e2e/lookup.spec.ts`) verifying online lookup, auto-add, offline persistence across reloads, spec verification, and outage fallback on mobile (`390x844`).
+- **Live URL**: `https://waleed-trading-zone.vercel.app` (`/calculator`, `/api/v1/instruments/lookup`, `/api/v1/instruments`, `/api/v1/openapi.json`).
+- **Decisions made**:
+  - Used Binance's market-data endpoint (`data-api.binance.vision`) ahead of `api.binance.com` for `exchangeInfo` (cached 6 h) so global crypto pair lookup avoids regional HTTP 451 blocks in serverless environments.
+  - Kept one-tap `"Add"` and spec edits 100% local-first in Dexie (`catalogStore`) regardless of sign-in state, syncing user-owned rows to Postgres (`POST /api/v1/instruments`, `PATCH /api/v1/instruments/[id]`) only when authenticated (`syncToServer`) to avoid unauthenticated 401 console noise.
+  - Normalized Yahoo short currency symbols (e.g. `PKR=X` `"USD/PKR"` -> `USDPKR`) and merged `SOL-USD` + `SOLUSDT` into `SOLUSD` with both `yahooSymbol` and `binanceSymbol`.
+- **Known issues / owner actions needed**: None for T10. Next task: `T11 — Broker profiles & spec verification`.
