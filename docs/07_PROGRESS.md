@@ -114,3 +114,20 @@ Format:
   - Kept one-tap `"Add"` and spec edits 100% local-first in Dexie (`catalogStore`) regardless of sign-in state, syncing user-owned rows to Postgres (`POST /api/v1/instruments`, `PATCH /api/v1/instruments/[id]`) only when authenticated (`syncToServer`) to avoid unauthenticated 401 console noise.
   - Normalized Yahoo short currency symbols (e.g. `PKR=X` `"USD/PKR"` -> `USDPKR`) and merged `SOL-USD` + `SOLUSDT` into `SOLUSD` with both `yahooSymbol` and `binanceSymbol`.
 - **Known issues / owner actions needed**: None for T10. Next task: `T11 — Broker profiles & spec verification`.
+
+## 2026-12-04 — T11 (Broker profiles & spec verification)
+- **Summary**: Implemented local-first broker profiles (`VebsonFX` prefilled as default), per-profile instrument contract/pip/lot/alias overrides (`override ?? instrument`), Drizzle/Postgres API endpoints, Dexie v3 offline persistence, the `/specs` Verify Specs screen with edit-in-place and one-tap verification, and live effective-spec switching inside `/calculator`.
+- **Files created/modified**:
+  - Domain & schemas: `src/modules/broker-profiles/types.ts`, `src/modules/broker-profiles/resolveSpec.ts`, `src/modules/broker-profiles/schemas.ts`, `src/modules/broker-profiles/index.ts`, `src/modules/registry.ts`
+  - Server service & API: `src/modules/broker-profiles/server/brokerProfileService.ts`, `src/app/api/v1/broker-profiles/route.ts`, `src/app/api/v1/instruments/[id]/override/route.ts`
+  - Client Dexie v3 & store: `src/core/storage/localDb.ts`, `src/modules/broker-profiles/client/brokerProfilesStore.ts`, `src/modules/broker-profiles/client/index.ts`
+  - UI integration: `src/modules/broker-profiles/ui/VerifySpecsScreen.tsx`, `src/app/(app)/specs/page.tsx`, `src/modules/risk-calculator/ui/CalculatorScreen.tsx`, `src/modules/risk-calculator/ui/InstrumentPicker.tsx`
+  - Tests: `src/modules/broker-profiles/resolveSpec.test.ts`, `src/modules/broker-profiles/client/brokerProfilesStore.test.ts`, `src/app/api/v1/broker-profiles/route.test.ts`, `src/app/api/v1/instruments/[id]/override/route.test.ts`, `tests/e2e/broker-profiles.spec.ts`
+- **Verification**:
+  - `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build`: all passed.
+  - `pnpm test`: 42 test files, 141 unit tests passed.
+  - `pnpm test:e2e`: 8 Playwright mobile E2E tests passed (including `tests/e2e/broker-profiles.spec.ts` confirming `"VebsonFX"` prefill, in-place contract override, verification badges, and live lot-size recalculation when switching broker profiles offline/online).
+- **Decisions / notes**:
+  - Effective spec resolution tracks `verified` independently per active broker profile so unverified instruments consistently display `"verify spec"` when creating or switching to a new profile.
+  - Server override persistence resolves both UUIDs and local/seed identifiers (such as `seed:XAUUSD` or `XAUUSD`) and provisions missing bundled seed instruments into `instruments` on demand.
+- **Known issues / owner actions needed**: None for T11. Next task: `T12 — PWA & performance pass`.

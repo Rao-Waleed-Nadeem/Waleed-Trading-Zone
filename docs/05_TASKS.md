@@ -43,7 +43,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Providers (Yahoo, Binance, optional Twelve Data), `POST /instruments/lookup`, `POST /instruments`, one-tap "Add", spec editor, `verified` badge. Typing an unknown symbol (e.g. "AAPL", "SOLUSD", "USDPKR") offers "Search online".
   AC: adding AAPL and SOLUSD works end-to-end on production and they are instantly usable offline afterwards; provider outage handled.
 
-- [ ] **T11 — Broker profiles & spec verification** (needs: T09, T10)
+- [x] **T11 — Broker profiles & spec verification** (needs: T09, T10)
   Broker profiles + per-profile overrides + "verify specs" screen (list instruments with edit-in-place for contract size/pip/lot step, mark verified). Prefill profile "VebsonFX".
   AC: switching profile changes lot calculation for the same instrument; unverified instruments show badge.
 

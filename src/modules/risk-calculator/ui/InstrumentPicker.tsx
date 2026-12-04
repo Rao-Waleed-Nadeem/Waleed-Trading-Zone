@@ -93,7 +93,7 @@ function buildManualFallbackDraft(rawQuery: string): CreateInstrumentBody {
 }
 
 export interface InstrumentPickerProps {
-  selected: CatalogInstrument;
+  selected: CatalogInstrument & { symbolAlias?: string | null };
   syncToServer?: boolean;
   onSelect: (instrument: CatalogInstrument) => void;
   onEditSpec?: (draft: CreateInstrumentBody) => void;
@@ -206,6 +206,14 @@ export function InstrumentPicker({
             <span className="font-mono text-sm font-bold tracking-wide text-foreground">
               {selected.symbol}
             </span>
+            {selected.symbolAlias && (
+              <span
+                data-testid="selected-symbol-alias"
+                className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] text-primary"
+              >
+                {selected.symbolAlias}
+              </span>
+            )}
             <span className="truncate text-xs text-muted-foreground">{selected.name}</span>
           </div>
 

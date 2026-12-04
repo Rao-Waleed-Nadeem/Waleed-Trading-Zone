@@ -10,6 +10,7 @@ import {
   PlusIcon,
   RefreshCwIcon,
   RotateCcwIcon,
+  ShieldCheckIcon,
   SlidersHorizontalIcon,
   WalletIcon,
   WifiIcon,
@@ -26,6 +27,13 @@ import {
 } from "@/modules/accounts/client";
 import type { TradingAccount } from "@/modules/accounts/types";
 import { AccountWizardDialog } from "@/modules/accounts/ui/AccountWizardDialog";
+import {
+  brokerProfilesStore,
+  makeOverrideKey,
+  resolveEffectiveInstrument,
+  selectActiveBrokerProfile,
+} from "@/modules/broker-profiles/client";
+import type { EffectiveCatalogInstrument } from "@/modules/broker-profiles/types";
 import {
   catalogStore,
   type CatalogInstrument,
@@ -70,6 +78,7 @@ const ACCOUNT_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZ
 const SERVER_SNAPSHOT = catalogStore.getSnapshot();
 const SERVER_FX_SNAPSHOT = fxStore.getSnapshot();
 const SERVER_ACCOUNTS_SNAPSHOT = accountsStore.getSnapshot();
+const SERVER_PROFILES_SNAPSHOT = brokerProfilesStore.getSnapshot();
 
 function formatQuotePrice(price: number, digits: number): string {
   const clampedDigits = Math.max(0, Math.min(digits, 8));
@@ -111,7 +120,14 @@ export function CalculatorScreen() {
     () => SERVER_ACCOUNTS_SNAPSHOT
   );
 
+  const profilesState = useSyncExternalStore(
+    (listener) => brokerProfilesStore.subscribe(listener),
+    () => brokerProfilesStore.getSnapshot(),
+    () => SERVER_PROFILES_SNAPSHOT
+  );
+
   const activeAccount = selectActiveAccount(accountsState);
+  const activeProfile = selectActiveBrokerProfile(profilesState);
 
   const [symbol, setSymbol] = useState<string>(DEFAULT_SYMBOL);
   const [balanceStr, setBalanceStr] = useState<string>(DEFAULT_CALCULATOR_ACCOUNT.balance);
@@ -156,7 +172,7 @@ export function CalculatorScreen() {
   const tpInputRef = useRef<HTMLInputElement>(null);
   const riskInputRef = useRef<HTMLInputElement>(null);
 
-  const selectedInstrument: CatalogInstrument = useMemo(() => {
+  const baseSelectedInstrument: CatalogInstrument = useMemo(() => {
     return (
       catalog.bySymbol.get(symbol) ??
       catalog.bySymbol.get(DEFAULT_SYMBOL) ??
@@ -164,12 +180,25 @@ export function CalculatorScreen() {
     );
   }, [catalog, symbol]);
 
-  // Hydrate catalog + Dexie saved account & levels in background on mount.
+  const activeOverride = profilesState.overrideMap.get(
+    makeOverrideKey(activeProfile.id, baseSelectedInstrument.symbol)
+  );
+
+  const selectedInstrument: EffectiveCatalogInstrument = useMemo(
+    () => resolveEffectiveInstrument(baseSelectedInstrument, activeOverride, activeProfile.id),
+    [activeOverride, activeProfile.id, baseSelectedInstrument]
+  );
+
+  // Hydrate catalog + Dexie saved account, broker profiles & levels in background on mount.
   useEffect(() => {
     let active = true;
 
     async function hydrate() {
-      await Promise.all([catalogStore.initSync(), accountsStore.hydrateFromLocalDb()]);
+      await Promise.all([
+        catalogStore.initSync(),
+        accountsStore.hydrateFromLocalDb(),
+        brokerProfilesStore.hydrateFromLocalDb(),
+      ]);
       const [savedAccount, savedSymbol] = await Promise.all([
         loadCalculatorAccount(),
         loadLastSymbol(),
@@ -214,6 +243,7 @@ export function CalculatorScreen() {
         const [syncRes] = await Promise.all([
           accountsStore.syncWithServer(),
           catalogStore.syncUserInstruments(),
+          brokerProfilesStore.syncWithServer(),
         ]);
         if (active && syncRes.synced && !dirtyRef.current.account) {
           const syncedActive = selectActiveAccount(accountsStore.getSnapshot());
@@ -684,6 +714,15 @@ export function CalculatorScreen() {
         </div>
         <div className="flex items-center gap-1.5">
           <Link
+            href="/specs"
+            data-testid="specs-nav-link"
+            title="Broker profiles & verify specs"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <ShieldCheckIcon className="size-3 text-muted-foreground" />
+            Specs
+          </Link>
+          <Link
             href="/accounts"
             data-testid="accounts-nav-link"
             className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
@@ -782,45 +821,72 @@ export function CalculatorScreen() {
         </div>
       </section>
 
-      {/* Active Account Selector + Inline Editable Account Row */}
+      {/* Active Account Selector + Broker Profile Selector */}
       <section className="space-y-1.5">
-        <div className="flex h-6 items-center justify-between gap-2 px-0.5 text-[11px]">
-          {accountsState.accounts.length > 0 ? (
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 text-muted-foreground">Account:</span>
-              <select
-                aria-label="Active trading account"
-                data-testid="active-account-select"
-                value={activeAccount?.id ?? ""}
-                onChange={(e) => void handleSelectActiveAccount(e.target.value)}
-                className="h-6 max-w-48 truncate rounded border border-border bg-card px-1.5 text-[11px] font-medium text-foreground outline-none focus-visible:border-ring"
+        <div className="flex h-6 items-center justify-between gap-1.5 px-0.5 text-[11px]">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {accountsState.accounts.length > 0 ? (
+              <>
+                <select
+                  aria-label="Active trading account"
+                  data-testid="active-account-select"
+                  value={activeAccount?.id ?? ""}
+                  onChange={(e) => void handleSelectActiveAccount(e.target.value)}
+                  className="h-6 max-w-36 truncate rounded border border-border bg-card px-1.5 text-[11px] font-medium text-foreground outline-none focus-visible:border-ring"
+                >
+                  {accountsState.accounts.map((acc) => (
+                    <option
+                      key={acc.id}
+                      value={acc.id}
+                      className="bg-popover text-popover-foreground"
+                    >
+                      {acc.name} ({acc.currency})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  data-testid="calculator-new-account-button"
+                  onClick={() => setWizardOpen(true)}
+                  className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded border border-border bg-card px-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  <PlusIcon className="size-3" />
+                  New
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                data-testid="calculator-new-account-button"
+                onClick={() => setWizardOpen(true)}
+                className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
               >
-                {accountsState.accounts.map((acc) => (
-                  <option
-                    key={acc.id}
-                    value={acc.id}
-                    className="bg-popover text-popover-foreground"
-                  >
-                    {acc.name} ({acc.currency})
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <span data-testid="no-account-badge" className="text-muted-foreground">
-              Quick local account
-            </span>
-          )}
+                <PlusIcon className="size-3" />
+                Setup account
+              </button>
+            )}
+          </div>
 
-          <button
-            type="button"
-            data-testid="calculator-new-account-button"
-            onClick={() => setWizardOpen(true)}
-            className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-border bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            <PlusIcon className="size-3" />
-            {accountsState.accounts.length > 0 ? "New" : "Setup account"}
-          </button>
+          <div className="flex min-w-0 items-center gap-1">
+            <select
+              aria-label="Active broker profile"
+              data-testid="calculator-broker-profile-select"
+              value={activeProfile.id}
+              onChange={(e) => void brokerProfilesStore.setActiveProfile(e.target.value)}
+              className="h-6 max-w-36 truncate rounded border border-border bg-card px-1.5 text-[11px] font-medium text-foreground outline-none focus-visible:border-ring"
+              title="Switch broker profile"
+            >
+              {profilesState.profiles.map((profile) => (
+                <option
+                  key={profile.id}
+                  value={profile.id}
+                  className="bg-popover text-popover-foreground"
+                >
+                  {profile.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="grid grid-cols-[1.2fr_0.85fr_0.95fr] gap-2">
@@ -1448,7 +1514,24 @@ export function CalculatorScreen() {
         draft={specDraft}
         syncToServer={cloudSyncedUser}
         onClose={() => setSpecDraft(null)}
-        onSaved={(saved) => handleSelectInstrument(saved)}
+        onSaved={(saved) => {
+          void brokerProfilesStore.upsertOverride(
+            activeProfile.id,
+            { ...(saved.id ? { id: saved.id } : {}), symbol: saved.symbol },
+            {
+              contractSize: saved.contractSize,
+              pipSize: saved.pipSize,
+              digits: saved.digits,
+              volumeMin: saved.volumeMin,
+              volumeStep: saved.volumeStep,
+              volumeMax: saved.volumeMax,
+              leverageCap: saved.leverageCap ?? null,
+              verified: saved.verified,
+            },
+            { syncToServer: cloudSyncedUser }
+          );
+          handleSelectInstrument(saved);
+        }}
       />
     </main>
   );
