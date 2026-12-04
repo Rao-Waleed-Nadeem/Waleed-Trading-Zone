@@ -343,6 +343,7 @@ export class AccountsClientStore {
     reason: BalanceEventReason,
     note?: string,
     options?: {
+      id?: string;
       db?: WaleedTradingZoneLocalDb | null;
       autoSync?: boolean;
       tradeId?: string | null;
@@ -372,7 +373,7 @@ export class AccountsClientStore {
     };
 
     const balanceEvent: BalanceEvent = {
-      id: crypto.randomUUID(),
+      id: options?.id ?? crypto.randomUUID(),
       tradingAccountId: accountId,
       delta: roundedDelta,
       balanceAfter: nextBalance,

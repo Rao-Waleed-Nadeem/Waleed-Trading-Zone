@@ -403,7 +403,7 @@ export async function updateTradeForUser(
       const [ev] = await db
         .insert(balanceEvents)
         .values({
-          id: crypto.randomUUID(),
+          id: body.balanceEventId ?? crypto.randomUUID(),
           tradingAccountId: existingJoin.account.id,
           delta: actualDelta.toFixed(2),
           balanceAfter: nextBal.toFixed(2),
@@ -413,6 +413,7 @@ export async function updateTradeForUser(
           createdAt: now,
           updatedAt: now,
         })
+        .onConflictDoNothing({ target: balanceEvents.id })
         .returning();
 
       if (ev) {

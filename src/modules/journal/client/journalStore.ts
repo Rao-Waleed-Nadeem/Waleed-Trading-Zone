@@ -269,6 +269,8 @@ export class JournalClientStore {
       await db.trades.put(updated).catch(() => undefined);
     }
 
+    const closeBalanceEventId = generateUuid();
+
     if (transitioningToClosed) {
       appEventBus.emit("trade.closed", {
         tradeId: updated.id,
@@ -285,6 +287,7 @@ export class JournalClientStore {
             "trade",
             `${updated.symbol} ${updated.direction} ${updated.lots} lots closed @ ${params.exitPrice}`,
             {
+              id: closeBalanceEventId,
               db: options?.db,
               autoSync: false,
               tradeId: updated.id,
@@ -297,7 +300,12 @@ export class JournalClientStore {
     if (options?.syncToServer) {
       await this.pushTradeUpdateToServer(
         tradeId,
-        { status: "closed", exitPrice: params.exitPrice, fees },
+        {
+          status: "closed",
+          exitPrice: params.exitPrice,
+          fees,
+          ...(transitioningToClosed ? { balanceEventId: closeBalanceEventId } : {}),
+        },
         options.db
       );
     }
@@ -356,7 +364,7 @@ export class JournalClientStore {
 
   private async pushTradeUpdateToServer(
     tradeId: string,
-    patch: { status?: TradeStatus; exitPrice?: number; fees?: number },
+    patch: { status?: TradeStatus; exitPrice?: number; fees?: number; balanceEventId?: string },
     dbArg?: WaleedTradingZoneLocalDb | null
   ): Promise<void> {
     try {

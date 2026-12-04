@@ -90,6 +90,7 @@ export const updateTradeBodySchema = z
     status: tradeStatusSchema.optional(),
     exitPrice: z.number().finite().positive().optional(),
     fees: z.number().finite().nonnegative().optional(),
+    balanceEventId: z.string().uuid().optional(),
     setup: z.string().trim().max(120).nullable().optional(),
     notes: z.string().trim().max(1000).nullable().optional(),
   })
