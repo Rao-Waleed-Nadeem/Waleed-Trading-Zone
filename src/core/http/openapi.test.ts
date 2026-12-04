@@ -39,4 +39,31 @@ describe("OpenAPI generator stub", () => {
     expect(postOp.security).toEqual([{ bearerAuth: [] }]);
     expect(postOp.requestBody).toBeDefined();
   });
+
+  it("includes all active v1 endpoints from enabled modules and omits disabled stubs", () => {
+    const doc = buildOpenApiDocument();
+    const expectedPaths = [
+      "/health",
+      "/openapi.json",
+      "/risk/calculate",
+      "/instruments",
+      "/instruments/catalog",
+      "/instruments/lookup",
+      "/instruments/{id}",
+      "/instruments/{id}/override",
+      "/prices",
+      "/fx/rates",
+      "/accounts",
+      "/accounts/{id}",
+      "/broker-profiles",
+      "/me",
+      "/sync",
+    ];
+
+    for (const path of expectedPaths) {
+      expect(doc.paths[path], `Missing OpenAPI path ${path}`).toBeDefined();
+    }
+    expect(doc.paths["/trades"]).toBeUndefined();
+    expect(doc.paths["/analytics/summary"]).toBeUndefined();
+  });
 });

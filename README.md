@@ -87,3 +87,4 @@ See [`.env.example`](./.env.example):
 - [`docs/05_TASKS.md`](./docs/05_TASKS.md) — Task roadmap (`T01`–`T15`)
 - [`docs/06_DEPLOYMENT.md`](./docs/06_DEPLOYMENT.md) — Free-tier production deployment guide
 - [`docs/07_PROGRESS.md`](./docs/07_PROGRESS.md) — Completion & Lighthouse log
+- [`docs/08_EXTENDING.md`](./docs/08_EXTENDING.md) — How to add a new feature module

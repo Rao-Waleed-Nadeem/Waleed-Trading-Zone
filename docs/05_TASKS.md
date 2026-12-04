@@ -55,7 +55,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done. Dependencies in `needs:`.
   Rate limiting, CSP/security headers, error boundary, Sentry-free logging (console + Vercel logs), `.env.example` complete, README deploy docs, dependency audit.
   AC: no high-severity audit findings; all endpoints validated; docs updated.
 
-- [ ] **T14 — Journal-ready schema & extension scaffolding** (needs: T09)
+- [x] **T14 — Journal-ready schema & extension scaffolding** (needs: T09)
   Add `trades`, `tags`, `trade_tags`, `api_keys` tables + migrations, stub `modules/journal` and `modules/analytics` (descriptor only, feature-flagged off), `POST /risk/calculate` server mirror, `/api/v1/openapi.json` complete, event bus.
   AC: `docs/08_EXTENDING.md` written with a worked "how to add a module" example; adding a dummy module takes only a folder + 1 registry line (prove it in a test).
 

@@ -167,3 +167,20 @@ Format:
   - Added `postcss >=8.5.23` override in `pnpm-workspace.yaml` (pnpm v12 workspace config) to patch transitive PostCSS high/moderate advisories cleanly (`drizzle-kit` dev-only `@esbuild-kit/esm-loader > esbuild` remains as a single dev-time moderate advisory).
   - Configured CSP `connect-src` for same-origin APIs + direct Binance WebSocket feeds (`wss://stream.binance.com:9443`, `wss://data-stream.binance.vision:9443`) and `form-action` for Auth.js OAuth redirects (`github.com`, `accounts.google.com`).
 - **Known issues / owner actions needed**: None for T13. Next task: `T14 — Journal-ready schema & extension scaffolding`.
+
+## 2026-12-04 — T14 (Journal-ready schema & extension scaffolding)
+- **Summary**: Added the journal-ready database schema (`trades`, `tags`, `trade_tags`, `api_keys`), generated and applied Drizzle migration `0002_bright_loners.sql` on Neon Postgres, implemented the typed in-process event bus (`appEventBus`), registered disabled phase-2 stub descriptors (`journal`, `analytics`), built the `POST /api/v1/risk/calculate` server mirror, verified OpenAPI 3.1 route/schema completeness, and wrote the module extension guide (`docs/08_EXTENDING.md`) alongside a dummy-module extensibility test.
+- **Files created/modified**:
+  - Schema & migration: `src/core/db/schema/journal.ts`, `src/core/db/schema/index.ts`, `src/core/db/migrations/0002_bright_loners.sql`, `src/core/db/migrations/meta/*`
+  - Event bus & stub modules: `src/core/events/bus.ts`, `src/core/events/bus.test.ts`, `src/modules/journal/index.ts`, `src/modules/analytics/index.ts`, `src/modules/registry.ts`, `src/modules/registry.test.ts`
+  - Risk server mirror & OpenAPI: `src/modules/risk-calculator/schemas.ts`, `src/modules/risk-calculator/api/calculate.ts`, `src/modules/risk-calculator/index.ts`, `src/app/api/v1/risk/calculate/route.ts`, `src/app/api/v1/risk/calculate/route.test.ts`, `src/core/http/openapi.test.ts`
+  - Docs: `docs/08_EXTENDING.md`, `README.md`, `docs/05_TASKS.md`, `docs/07_PROGRESS.md`
+- **Verification**:
+  - `pnpm db:generate` & `pnpm db:migrate`: applied cleanly on Neon Postgres.
+  - `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build`: all passed.
+  - `pnpm test`: 45 test files, 152 unit tests passed (including `bus.test.ts`, `route.test.ts`, `openapi.test.ts`, and `registry.test.ts` dummy-module extension proof).
+  - `pnpm test:e2e`: all 9 Playwright mobile E2E tests passed.
+- **Decisions / notes**:
+  - Kept `journalModule` and `analyticsModule` registered with `enabled: false` so `/api/v1/openapi.json` and navigation omit unreleased endpoints until `T15`, while validating registration and conflict checks at boot.
+  - Configured `POST /api/v1/risk/calculate` to invoke the exact pure `calculateRisk` engine with inline specs or seed-catalog `{ symbol }` lookup plus edge-cached `getUsdFxRates()` when cross-currency rates are not explicitly supplied.
+- **Known issues / owner actions needed**: None for T14. Next task: `T15 — Save plan to journal (phase 2 starter)`.

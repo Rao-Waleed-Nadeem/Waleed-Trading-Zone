@@ -1,4 +1,5 @@
 import type { ModuleDescriptor } from "@/modules/types";
+import { calculateRiskBodySchema, calculateRiskResponseSchema } from "./schemas";
 
 export {
   calculateRisk,
@@ -26,7 +27,17 @@ export const riskCalculatorModule: ModuleDescriptor = {
   name: "Risk Calculator",
   version: "1.0.0",
   enabled: true,
-  routes: [],
+  routes: [
+    {
+      method: "POST",
+      path: "/risk/calculate",
+      summary: "Server mirror of the pure client risk & position-size engine",
+      tags: ["Risk Calculator"],
+      auth: "public",
+      bodySchema: calculateRiskBodySchema,
+      responseSchema: calculateRiskResponseSchema,
+    },
+  ],
   navItems: [
     {
       id: "calculator",

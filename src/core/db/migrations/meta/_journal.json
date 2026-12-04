@@ -15,6 +15,13 @@
       "when": 1796318849941,
       "tag": "0001_core_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796392883625,
+      "tag": "0002_bright_loners",
+      "breakpoints": true
     }
   ]
 }

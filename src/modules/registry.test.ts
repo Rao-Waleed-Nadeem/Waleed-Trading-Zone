@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createModuleRegistry, moduleRegistry } from "./registry";
+import { z } from "zod";
+import { buildOpenApiDocument } from "@/core/http/openapi";
+import { createModuleRegistry, moduleRegistry, registeredModules } from "./registry";
 import type { ModuleDescriptor } from "./types";
 
 describe("module registry", () => {
@@ -55,7 +57,46 @@ describe("module registry", () => {
     expect(() => createModuleRegistry([mod, mod])).toThrow(/Duplicate module id/);
   });
 
-  it("initializes global app moduleRegistry cleanly", () => {
+  it("initializes global app moduleRegistry cleanly with journal & analytics flagged off", () => {
     expect(Array.isArray(moduleRegistry.all)).toBe(true);
+    expect(moduleRegistry.getById("journal")?.enabled).toBe(false);
+    expect(moduleRegistry.getById("analytics")?.enabled).toBe(false);
+    expect(moduleRegistry.getRoutes().some((r) => r.path === "/trades")).toBe(false);
+    expect(moduleRegistry.getRoutes().some((r) => r.path === "/risk/calculate")).toBe(true);
+  });
+
+  it("supports plugging in a dummy module with only a descriptor + 1 registry entry", () => {
+    const dummyModule: ModuleDescriptor = {
+      id: "dummy-alerts",
+      name: "Dummy Alerts",
+      version: "0.1.0",
+      enabled: true,
+      routes: [
+        {
+          method: "POST",
+          path: "/alerts/dummy",
+          summary: "Create dummy alert",
+          tags: ["Dummy"],
+          auth: "user",
+          bodySchema: z.object({ symbol: z.string().min(1) }),
+          responseSchema: z.object({ id: z.string() }),
+        },
+      ],
+      navItems: [
+        {
+          id: "dummy-alerts",
+          label: "Alerts",
+          href: "/alerts",
+          order: 99,
+        },
+      ],
+    };
+
+    const extendedRegistry = createModuleRegistry([...registeredModules, dummyModule]);
+    expect(extendedRegistry.getById("dummy-alerts")?.enabled).toBe(true);
+    expect(extendedRegistry.getNavItems().some((n) => n.id === "dummy-alerts")).toBe(true);
+
+    const openApi = buildOpenApiDocument({ routes: extendedRegistry.getRoutes() });
+    expect(openApi.paths["/alerts/dummy"]?.post).toBeDefined();
   });
 });
